@@ -198,7 +198,7 @@ export async function getNextJVNumber(): Promise<string> {
   const current = await fetchJournalVouchers();
   let maxSeq = 100;
   current.forEach((jv) => {
-    const match = jv.jvNo.match(/JV-(\d+)/);
+    const match = typeof jv.jvNo === 'string' ? jv.jvNo.match(/JV-(\d+)/) : null;
     if (match) {
       const val = parseInt(match[1], 10);
       if (val > maxSeq) maxSeq = val;
@@ -305,10 +305,13 @@ export async function createJournalVoucher(params: {
   exchangeRate?: number; // optional — falls back to the Exchange Rate Master when missing
   detailsBox: string;
   attachment?: {
-    fileDataUrl: string;
+    fileDataUrl?: string;
+    fileUrl?: string;
     fileName: string;
     fileType: 'image' | 'pdf' | 'audio';
     mimeType?: string;
+    driveFileId?: string | null;
+    webViewLink?: string | null;
   } | null;
   createdBy: string;
   jvNo?: string; // optional — preserves the number when reposting an edited JV
@@ -352,7 +355,7 @@ export async function createJournalVoucher(params: {
   }
 
   // Requirement 5: Direct Settlement Attachment Guard
-  if (params.tag === 'Direct Settlement' && (!params.attachment || !params.attachment.fileDataUrl)) {
+  if (params.tag === 'Direct Settlement' && !params.attachment?.fileDataUrl && !params.attachment?.fileUrl) {
     throw new Error('DIRECT SETTLEMENT RULE: An attachment (image/PDF receipt OR WhatsApp voice note) is mandatory.');
   }
 
@@ -413,6 +416,17 @@ export async function createJournalVoucher(params: {
         needsOwnerReview = true;
       }
     }
+  } else if (params.attachment?.fileUrl) {
+    // Edit repost: carry the original proof forward without re-uploading
+    // to Drive or re-running the AI voice check.
+    finalAttachment = {
+      fileUrl: params.attachment.fileUrl,
+      fileName: params.attachment.fileName || `${jvNo}`,
+      fileType: params.attachment.fileType,
+      mimeType: params.attachment.mimeType,
+      driveFileId: params.attachment.driveFileId || null,
+      webViewLink: params.attachment.webViewLink || null,
+    };
   }
 
   // Requirement 3: Posting - each line becomes a ledgerEntries row
@@ -636,7 +650,7 @@ export async function editJournalVoucher(
     lines: updates.lines,
     exchangeRate: updates.exchangeRate,
     detailsBox: updates.detailsBox,
-    attachment: null,
+    attachment: original.attachment ?? null,
     createdBy: editedBy,
     jvNo: original.jvNo,
   });

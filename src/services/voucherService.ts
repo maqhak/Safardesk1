@@ -11,6 +11,7 @@ import {
   orderBy,
 } from 'firebase/firestore';
 import { db, isConfigPlaceholder } from './firebase';
+import { allocateSequentialNumber } from './numberingService';
 import { VoucherDoc, VoucherEditPayload, VoucherEditRequest } from '../types/voucher';
 import { UserProfile } from '../types/auth';
 import { LedgerAccountDoc, LedgerEntryDoc } from '../types/agent';
@@ -160,13 +161,16 @@ export function fetchVouchersForAgent(agentId: string): Promise<VoucherDoc[]> {
 }
 
 export async function nextVoucherNumber(): Promise<string> {
-  const vouchers = await fetchVouchers();
-  const nums = vouchers.map((v) => {
-    const match = v.voucherNo.match(/UV-(\d+)/);
-    return match ? parseInt(match[1], 10) : 0;
+  // Allocated at save time only (called once per voucher creation).
+  return allocateSequentialNumber('uv', 'UV', 6, async () => {
+    bust('vouchers:all');
+    const vouchers = await fetchVouchers();
+    const nums = vouchers.map((v) => {
+      const match = v.voucherNo.match(/UV-(\d+)/);
+      return match ? parseInt(match[1], 10) : 0;
+    });
+    return nums.length > 0 ? Math.max(...nums) : 100;
   });
-  const maxVal = nums.length > 0 ? Math.max(...nums) : 100;
-  return `UV-${String(maxVal + 1).padStart(6, '0')}`;
 }
 
 /** Single-voucher fetch by ID (used by the public shared-voucher link).

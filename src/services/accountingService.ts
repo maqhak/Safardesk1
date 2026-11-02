@@ -6,7 +6,7 @@ import {
   AccountBalanceRow,
   BalancesSummaryData
 } from '../types/accounting';
-import { collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db, isConfigPlaceholder } from './firebase';
 import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 import { aoaToCSV, downloadCSVText } from '../utils/csv';
@@ -881,16 +881,31 @@ export async function postBalancedTransaction(params: {
     });
   }
 
+  // Balance guard: refuse to write an unbalanced transaction anywhere (local or
+  // Firestore). By construction SAR balances exactly and PKR balances via the
+  // forex leg; anything else is corruption, so fail loudly instead of posting it.
+  const allLegs = [debitEntry, creditEntry, ...extraLegs];
+  const sumSARDr = allLegs.reduce((s, l) => s + (l.debitSAR || 0), 0);
+  const sumSARCr = allLegs.reduce((s, l) => s + (l.creditSAR || 0), 0);
+  const sumPKRDr = allLegs.reduce((s, l) => s + (l.debitPKR || 0), 0);
+  const sumPKRCr = allLegs.reduce((s, l) => s + (l.creditPKR || 0), 0);
+  if (Math.abs(sumSARDr - sumSARCr) > 0.01 || Math.abs(sumPKRDr - sumPKRCr) > 0.01) {
+    throw new Error(`Unbalanced entry refused (${params.transNo}): SAR ${sumSARDr}/${sumSARCr}, PKR ${sumPKRDr}/${sumPKRCr}`);
+  }
+
   const updated = [debitEntry, creditEntry, ...extraLegs, ...currentEntries];
   try { saveEntriesToStorage(updated); } catch { /* storage full/blocked — Firestore is source of truth */ }
 
   try {
     if (!isConfigPlaceholder) {
-      await Promise.all([
-        setDoc(doc(db, ENTRIES_COLLECTION, debitEntry.id), stripUndefinedDeep(stripReceiptDataForStorage(debitEntry))),
-        setDoc(doc(db, ENTRIES_COLLECTION, creditEntry.id), stripUndefinedDeep(stripReceiptDataForStorage(creditEntry))),
-        ...extraLegs.map((leg) => setDoc(doc(db, ENTRIES_COLLECTION, leg.id), stripUndefinedDeep(stripReceiptDataForStorage(leg)))),
-      ]);
+      // One atomic batch: either all legs land in Firestore or none do.
+      const batch = writeBatch(db);
+      batch.set(doc(db, ENTRIES_COLLECTION, debitEntry.id), stripUndefinedDeep(stripReceiptDataForStorage(debitEntry)));
+      batch.set(doc(db, ENTRIES_COLLECTION, creditEntry.id), stripUndefinedDeep(stripReceiptDataForStorage(creditEntry)));
+      for (const leg of extraLegs) {
+        batch.set(doc(db, ENTRIES_COLLECTION, leg.id), stripUndefinedDeep(stripReceiptDataForStorage(leg)));
+      }
+      await batch.commit();
       // Re-sync localStorage from Firestore truth after write — never trust pre-write snapshot.
       bust('ledger:entries:all'); bustPrefix('ledger:entries:');
       const fresh = await fetchLedgerEntries();

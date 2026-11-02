@@ -84,3 +84,15 @@ export function resolveTenant(): TenantFirebaseConfig | null {
 export function getAllTenants(): TenantFirebaseConfig[] {
   return getAllTenantsFromEnv();
 }
+
+/**
+ * Bin Hamid tenant gate: the old-style ticket/refund panels are built
+ * ONLY for Bin Hamid (safardesk-bin-hamid). Every other tenant — and
+ * localhost dev, where resolveTenant() is null — never sees them, and
+ * no other tenant's pages are touched by this work.
+ */
+export function isBinHamidTenant(): boolean {
+  const t = resolveTenant();
+  if (!t) return false;
+  return t.tenantKey === 'BINHAMID' || t.projectId === 'safardesk-bin-hamid';
+}

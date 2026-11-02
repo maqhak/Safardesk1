@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { isBinHamidTenant } from '../tenants';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../contexts/ToastContext';
@@ -411,7 +412,7 @@ export const ItemServicePage: React.FC = () => {
                 <select value={vCurrency} onChange={(e) => setVCurrency(e.target.value as 'PKR' | 'SAR')}
                   className="w-full bg-slate-700 rounded px-2 py-1.5 text-white">
                   <option value="PKR">Pakistani Rupee</option>
-                  <option value="SAR">Saudi Riyal</option>
+                  {(!isBinHamidTenant() || editingTransNo) && <option value="SAR">Saudi Riyal</option>}
                 </select>
               </div>
               <div>

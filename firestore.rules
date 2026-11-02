@@ -7,33 +7,46 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Fix: exists() guard INSIDE userDoc — get() on a missing doc errors and
+    // denies the whole rule, so the old `doc != null` check never ran.
     function userDoc() {
-      return isSignedIn() ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data : null;
+      let p = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && exists(p) ? get(p).data : null;
+    }
+
+    // App uses isActive (boolean), not a status string. Missing field = active,
+    // so old docs without isActive are never locked out.
+    function isActiveUser() {
+      let doc = userDoc();
+      return isSignedIn() && doc != null && doc.get('isActive', true) != false;
     }
 
     function isOwner() {
-      let doc = userDoc();
-      return isSignedIn() && doc != null && doc.role == 'owner';
+      return isActiveUser() && userDoc().role == 'owner';
     }
 
     function isStaff() {
-      let doc = userDoc();
-      return isSignedIn() && doc != null && doc.role == 'staff';
+      return isActiveUser() && userDoc().role == 'staff';
     }
 
     function isAgent() {
-      let doc = userDoc();
-      return isSignedIn() && doc != null && doc.role == 'agent';
+      return isActiveUser() && userDoc().role == 'agent';
+    }
+
+    function isInternal() {
+      return isOwner() || isStaff();
     }
 
     function myAgentId() {
       let doc = userDoc();
-      return doc != null ? doc.agentId : null;
+      return doc != null ? doc.get('agentId', null) : null;
     }
 
+    // Safe nested .get() with defaults — missing permission keys deny cleanly
+    // instead of erroring the whole rule.
     function hasPerm(module, action) {
       let doc = userDoc();
-      return isOwner() || (isStaff() && doc != null && doc.permissions[module][action] == true);
+      return isOwner() || (isStaff() && doc != null && doc.get('permissions', {}).get(module, {}).get(action, false) == true);
     }
 
     // Fix #27: resolve whether a ledger account belongs to the calling agent.
@@ -54,72 +67,97 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isSignedIn() && (request.auth.uid == userId || isOwner() || isStaff());
       // Bootstrap: a signed-in user may create their OWN doc (first user becomes Owner via app logic).
-      // Owners may create docs for others. Public signup stays disabled in Firebase Auth settings.
+      // Owners may create docs for others.
+      // NOTE: pending-only self-create is deliberately NOT enforced here — the app's
+      // bootstrap assigns owner/staff on first login, so restricting create to 'pending'
+      // would break onboarding until the app gains an approval flow. The escalation
+      // path is closed by keeping Auth sign-up disabled in project settings.
       allow create: if isOwner() || (isSignedIn() && request.auth.uid == userId);
-      allow update: if isOwner() || (request.auth.uid == userId && request.resource.data.role == resource.data.role);
+      // Self-update is whitelisted to exactly what the app writes (updateUserProfile
+      // writes name/phone/updatedAt; login writes lastLoginAt). Role, permissions,
+      // agentId, isActive can no longer be self-edited.
+      allow update: if isOwner()
+        || (request.auth.uid == userId
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['name', 'phone', 'lastLoginAt', 'updatedAt']));
       allow delete: if isOwner();
     }
 
     // --- Masters (Agents, Vendors, Hotels, Airlines, Banks, Vehicles, Customers) ---
     match /agents/{id} {
       allow read: if isSignedIn();
-      allow write: if isOwner() || hasPerm('Masters', 'edit');
+      allow create, update: if isOwner() || hasPerm('Masters', 'edit');
+      allow delete: if isOwner();
     }
 
     match /vendors/{id} {
       allow read: if isSignedIn();
-      allow write: if isOwner() || hasPerm('Masters', 'edit');
+      allow create, update: if isOwner() || hasPerm('Masters', 'edit');
+      allow delete: if isOwner();
     }
 
     match /hotels/{id} {
       allow read: if isSignedIn();
-      allow write: if isOwner() || hasPerm('Masters', 'edit');
+      allow create, update: if isOwner() || hasPerm('Masters', 'edit');
+      allow delete: if isOwner();
     }
 
     match /airlines/{id} {
       allow read: if isSignedIn();
-      allow write: if isOwner() || hasPerm('Masters', 'edit');
+      allow create, update: if isOwner() || hasPerm('Masters', 'edit');
+      allow delete: if isOwner();
     }
 
     match /banks/{id} {
       allow read: if isSignedIn();
-      allow write: if isOwner() || hasPerm('Masters', 'edit');
+      allow create, update: if isOwner() || hasPerm('Masters', 'edit');
+      allow delete: if isOwner();
     }
 
     match /vehicles/{id} {
       allow read: if isSignedIn();
-      allow write: if isOwner() || hasPerm('Masters', 'edit');
+      allow create, update: if isOwner() || hasPerm('Masters', 'edit');
+      allow delete: if isOwner();
     }
 
     match /customers/{id} {
       allow read: if isSignedIn();
-      allow write: if isOwner() || hasPerm('Visas', 'create');
+      allow create, update: if isOwner() || hasPerm('Visas', 'create');
+      allow delete: if isOwner();
     }
 
     // --- Visas, Visa Imports, Distributions, Invoices, Requests ---
     match /visas/{id} {
       allow read: if isOwner() || hasPerm('Visas', 'view') || (isAgent() && resource.data.agentId == myAgentId());
-      allow write: if isOwner() || hasPerm('Visas', 'create');
+      allow create, update: if isOwner() || hasPerm('Visas', 'create');
+      allow delete: if isOwner();
     }
 
     match /visa_imports/{id} {
-      allow read, write: if isOwner() || hasPerm('Visas', 'create');
+      allow read: if isOwner() || hasPerm('Visas', 'create');
+      allow create, update: if isOwner() || hasPerm('Visas', 'create');
+      allow delete: if isOwner();
     }
 
     match /visa_distributions/{id} {
-      allow read, write: if isOwner() || hasPerm('Visas', 'create');
+      allow read: if isOwner() || hasPerm('Visas', 'create');
+      allow create, update: if isOwner() || hasPerm('Visas', 'create');
+      allow delete: if isOwner();
     }
 
     match /visa_invoices/{id} {
       allow read: if isOwner() || hasPerm('Visas', 'view') || (isAgent() && resource.data.agentId == myAgentId());
-      allow write: if isOwner() || hasPerm('Visas', 'create');
+      allow create, update: if isOwner() || hasPerm('Visas', 'create');
+      allow delete: if isOwner();
     }
 
     // Fix #24/#27: agent-submitted visa applications
     match /visaRequests/{id} {
       allow read: if isOwner() || hasPerm('Visas', 'view') || (isAgent() && resource.data.agentId == myAgentId());
-      allow create: if isOwner() || hasPerm('Visas', 'create') || (isAgent() && request.resource.data.agentId == myAgentId());
-      allow update, delete: if isOwner() || hasPerm('Visas', 'create');
+      // Agents may only create requests in Submitted status (app sends 'Submitted').
+      allow create: if isOwner() || hasPerm('Visas', 'create') || (isAgent() && request.resource.data.agentId == myAgentId() && request.resource.data.status == 'Submitted');
+      allow update: if isOwner() || hasPerm('Visas', 'create');
+      allow delete: if isOwner();
     }
 
     // --- Vouchers ---
@@ -132,6 +170,8 @@ service cloud.firestore {
       allow list: if isOwner() || hasPerm('Vouchers', 'view') || (isAgent() && resource.data.agentId == myAgentId());
       allow create: if isOwner() || hasPerm('Vouchers', 'create')
         || (isAgent() && request.resource.data.agentId == myAgentId()
+            && request.resource.data.status == 'Draft'
+            && !request.resource.data.keys().hasAny(['approvedAt', 'approvedBy', 'approvedByName'])
             && (!request.resource.data.keys().hasAny(['charges']) || request.resource.data.charges.size() == 0));
       allow update: if isOwner() || hasPerm('Vouchers', 'edit');
       allow delete: if isOwner();
@@ -144,20 +184,23 @@ service cloud.firestore {
         || (isAgent() && resource.data.buyerType == 'agent' && resource.data.buyerId == myAgentId());
       allow create: if isOwner() || hasPerm('Tickets', 'create')
         || (isAgent() && request.resource.data.buyerType == 'agent' && request.resource.data.buyerId == myAgentId());
-      allow update, delete: if isOwner() || hasPerm('Tickets', 'edit');
+      allow update: if isOwner() || hasPerm('Tickets', 'edit');
+      allow delete: if isOwner();
     }
 
     // --- Ledger Accounts (two legacy collections, same rules) ---
     match /ledger_accounts/{id} {
       allow read: if isOwner() || hasPerm('Accounts', 'view')
         || (isAgent() && (resource.data.linkedId == myAgentId() || resource.data.linkedAgentId == myAgentId()));
-      allow write: if isOwner() || hasPerm('Accounts', 'create');
+      allow create, update: if isOwner() || hasPerm('Accounts', 'create');
+      allow delete: if isOwner();
     }
 
     match /ledgerAccounts/{id} {
       allow read: if isOwner() || hasPerm('Accounts', 'view')
         || (isAgent() && (resource.data.linkedId == myAgentId() || resource.data.linkedAgentId == myAgentId()));
-      allow write: if isOwner() || hasPerm('Accounts', 'create');
+      allow create, update: if isOwner() || hasPerm('Accounts', 'create');
+      allow delete: if isOwner();
     }
 
     // --- Ledger Entries, Payments, Journal Vouchers ---
@@ -165,31 +208,41 @@ service cloud.firestore {
     match /ledger_entries/{id} {
       allow read: if isOwner() || hasPerm('Accounts', 'view')
         || (isAgent() && accountBelongsToAgent(resource.data.accountId));
-      allow write: if isOwner() || hasPerm('Accounts', 'create');
+      // NOTE: delete intentionally NOT owner-only. Staff edit/void flows
+      // (updateTicket repost, voidPayment, item-service edit) hard-delete legs
+      // and swallow delete errors, so owner-only delete would duplicate legs.
+      // Tightening this needs those flows converted to void-based reversal first.
+      allow create, update, delete: if isOwner() || hasPerm('Accounts', 'create');
     }
 
     // Fix #30: PaymentDoc carries agentId (stamped at creation) — authorize only matching agents.
     match /payments/{id} {
       allow read: if isOwner() || hasPerm('Accounts', 'view')
         || (isAgent() && resource.data.agentId == myAgentId());
-      allow write: if isOwner() || hasPerm('Accounts', 'create');
+      // NOTE: delete intentionally NOT owner-only — editPayment (Owner/Staff)
+      // void-and-reposts via voidPayment, which hard-deletes the doc inside a
+      // swallowed try/catch. Owner-only delete would duplicate payments on staff edit.
+      allow create, update, delete: if isOwner() || hasPerm('Accounts', 'create');
     }
 
     match /journal_vouchers/{id} {
       allow read: if isOwner() || hasPerm('Accounts', 'view');
-      allow write: if isOwner() || hasPerm('Accounts', 'create');
+      // NOTE: delete intentionally NOT owner-only — JV delete UI is Owner/Staff.
+      allow create, update, delete: if isOwner() || hasPerm('Accounts', 'create');
     }
 
     match /accounts_invoices/{id} {
       allow read: if isOwner() || hasPerm('Accounts', 'view');
-      allow write: if isOwner() || hasPerm('Accounts', 'create');
+      allow create, update: if isOwner() || hasPerm('Accounts', 'create');
+      allow delete: if isOwner();
     }
 
     // --- Exchange Rates & Settings ---
     // Fix #27: the real collection is `exchangeRates` (was mismatched).
     match /exchangeRates/{id} {
       allow read: if isSignedIn();
-      allow write: if isOwner() || hasPerm('Masters', 'edit');
+      allow create, update: if isOwner() || hasPerm('Masters', 'edit');
+      allow delete: if isOwner();
     }
 
     match /settings/company {
@@ -222,9 +275,22 @@ service cloud.firestore {
       allow read, write: if isOwner();
     }
 
+    // Numbering counters (VV / PMT) — allocated inside client transactions only.
+    match /counters/{id} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner() || hasPerm('Visas', 'create') || hasPerm('Accounts', 'create') || hasPerm('Vouchers', 'create') || (id == 'uv' && isAgent());
+      allow delete: if isOwner();
+    }
+
     // --- Audit Log (Append-only; real collection is `auditLog`) ---
     match /auditLog/{id} {
-      allow create: if isSignedIn();
+      // All app writes go through logAuditEvent, which stamps userId + serverCreatedAt.
+      // Exception: a logged-out password-reset request logs as 'anonymous' — allowed
+      // only for that one action, still with a server timestamp (forging it grants nothing).
+      allow create: if request.resource.data.serverCreatedAt == request.time
+        && ((isActiveUser() && request.resource.data.userId == request.auth.uid)
+            || (request.resource.data.action == 'PASSWORD_RESET_EMAIL_REQUESTED'
+                && request.resource.data.userId == 'anonymous'));
       allow read: if isOwner();
       allow update, delete: if false;
     }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { isBinHamidTenant } from '../tenants';
 import { 
   FileSpreadsheet, 
   Plus, 
@@ -143,7 +144,7 @@ export const JournalVouchersPage: React.FC = () => {
   const masterRate = useCurrentRate('SAR-PKR');
   const usdSarRate = useCurrentRate('USD-SAR');
   const [exchangeRate, setExchangeRate] = useState<number>(masterRate);
-  const [entryCurrency, setEntryCurrency] = useState<'SAR' | 'PKR' | 'USD'>('SAR');
+  const [entryCurrency, setEntryCurrency] = useState<'SAR' | 'PKR' | 'USD'>(isBinHamidTenant() ? 'PKR' : 'SAR');
 
   useEffect(() => {
     setExchangeRate(masterRate);
@@ -658,7 +659,7 @@ export const JournalVouchersPage: React.FC = () => {
 
       if (search.trim()) {
         const q = search.toLowerCase();
-        const matchNo = jv.jvNo.toLowerCase().includes(q);
+        const matchNo = (jv.jvNo || '').toLowerCase().includes(q);
         const matchDetails = (jv.detailsBox || '').toLowerCase().includes(q);
         const matchLines = ((jv.lines || [])).some(
           (l) => l.accountTitle.toLowerCase().includes(q) || l.accountCode.toLowerCase().includes(q)
@@ -862,7 +863,7 @@ export const JournalVouchersPage: React.FC = () => {
                   const isVoid = jv.isVoid;
                   const debitLines = (jv.lines || []).filter((l) => l.debitSAR > 0);
                   const creditLines = (jv.lines || []).filter((l) => l.creditSAR > 0);
-                  const amountPKR = Math.round(jv.totalDebitSAR * jv.exchangeRate);
+                  const amountPKR = Math.round((jv.totalDebitSAR || 0) * (jv.exchangeRate || 0));
 
                   return (
                     <tr
@@ -902,7 +903,7 @@ export const JournalVouchersPage: React.FC = () => {
                           <div key={i} className="text-[11px] font-semibold text-slate-900 leading-tight">
                             <span className="font-mono text-slate-500 mr-1">[{l.accountCode}]</span>
                             <span>{l.accountTitle}</span>
-                            <span className="text-slate-500 ml-1 font-mono">(SAR {l.debitSAR.toLocaleString()})</span>
+                            <span className="text-slate-500 ml-1 font-mono">(SAR {(l.debitSAR || 0).toLocaleString()})</span>
                           </div>
                         ))}
                       </td>
@@ -913,7 +914,7 @@ export const JournalVouchersPage: React.FC = () => {
                           <div key={i} className="text-[11px] font-semibold text-slate-900 leading-tight">
                             <span className="font-mono text-slate-500 mr-1">[{l.accountCode}]</span>
                             <span>{l.accountTitle}</span>
-                            <span className="text-slate-500 ml-1 font-mono">(SAR {l.creditSAR.toLocaleString()})</span>
+                            <span className="text-slate-500 ml-1 font-mono">(SAR {(l.creditSAR || 0).toLocaleString()})</span>
                           </div>
                         ))}
                       </td>
@@ -932,7 +933,7 @@ export const JournalVouchersPage: React.FC = () => {
 
                       {/* Amount SAR */}
                       <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
-                        SAR {jv.totalDebitSAR.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        SAR {(jv.totalDebitSAR || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
 
                       {/* Amount PKR */}
@@ -1137,7 +1138,7 @@ export const JournalVouchersPage: React.FC = () => {
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
               <div><strong>JV No:</strong> {jvToVoid.jvNo} ({jvToVoid.tag})</div>
               <div><strong>Date:</strong> {jvToVoid.date}</div>
-              <div><strong>Amount:</strong> SAR {jvToVoid.totalDebitSAR.toLocaleString()}</div>
+              <div><strong>Amount:</strong> SAR {(jvToVoid.totalDebitSAR || 0).toLocaleString()}</div>
               <div><strong>Details:</strong> {jvToVoid.detailsBox}</div>
             </div>
           )}
@@ -1618,9 +1619,7 @@ export const JournalVouchersPage: React.FC = () => {
                   onChange={(e) => setEntryCurrency(e.target.value as 'SAR' | 'PKR' | 'USD')}
                   className="w-full bg-white/10 text-white border border-white/20 rounded px-2 py-1.5 text-xs font-bold"
                 >
-                  <option value="SAR" className="text-slate-900">Saudi Riyal</option>
                   <option value="PKR" className="text-slate-900">Pak Rupees</option>
-                  <option value="USD" className="text-slate-900">US Dollar</option>
                 </select>
               </div>
               <div>

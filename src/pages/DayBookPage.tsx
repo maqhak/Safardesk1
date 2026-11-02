@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { isBinHamidTenant } from '../tenants';
 import { 
   BookOpen, 
   Search, 
@@ -65,7 +66,7 @@ export const DayBookPage: React.FC = () => {
   const [entries, setEntries] = useState<LedgerEntryDoc[]>([]);
 
   // Filter states
-  const [currency, setCurrency] = useState<'SAR' | 'PKR' | 'USD'>('SAR');
+  const [currency, setCurrency] = useState<'SAR' | 'PKR' | 'USD'>(isBinHamidTenant() ? 'PKR' : 'SAR');
   const [search, setSearch] = useState<string>('');
   const [entryTypeFilter, setEntryTypeFilter] = useState<string>('all');
   const [accountTypeFilter, setAccountTypeFilter] = useState<string>('all');
@@ -280,7 +281,7 @@ export const DayBookPage: React.FC = () => {
         actions={
           <div className="flex items-center gap-2">
             {/* Currency toggle */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <div className={isBinHamidTenant() ? 'hidden' : 'flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200'}>
               <button
                 type="button"
                 onClick={() => setCurrency('SAR')}

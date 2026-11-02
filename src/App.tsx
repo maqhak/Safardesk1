@@ -24,6 +24,8 @@ const TicketsPage = lazy(() => import('./pages/TicketsPage').then(m => ({ defaul
 const TicketListPage = lazy(() => import('./pages/TicketListPage').then(m => ({ default: m.TicketListPage })));
 const TicketSalePage = lazy(() => import('./pages/TicketSalePage').then(m => ({ default: m.TicketSalePage })));
 const TicketRefundPage = lazy(() => import('./pages/TicketRefundPage').then(m => ({ default: m.TicketRefundPage })));
+const OldStyleTicketSalePage = lazy(() => import('./pages/OldStyleTicketSalePage').then(m => ({ default: m.OldStyleTicketSalePage })));
+const OldStyleTicketRefundPage = lazy(() => import('./pages/OldStyleTicketRefundPage').then(m => ({ default: m.OldStyleTicketRefundPage })));
 const MovementReportsPage = lazy(() => import('./pages/MovementReportsPage').then(m => ({ default: m.MovementReportsPage })));
 const AccountsPage = lazy(() => import('./pages/AccountsPage').then(m => ({ default: m.AccountsPage })));
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage').then(m => ({ default: m.PaymentsPage })));
@@ -237,6 +239,22 @@ export default function App() {
                   element={
                     <ProtectedRoute requiredModule="Tickets">
                       <TicketRefundPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/tickets/old-sale"
+                  element={
+                    <ProtectedRoute requiredModule="Tickets">
+                      <OldStyleTicketSalePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/tickets/old-refund"
+                  element={
+                    <ProtectedRoute requiredModule="Tickets">
+                      <OldStyleTicketRefundPage />
                     </ProtectedRoute>
                   }
                 />

@@ -8,6 +8,7 @@ import {
 import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
 import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 import { db, isConfigPlaceholder } from './firebase';
+import { allocateSequentialNumber } from './numberingService';
 import { postBalancedTransaction, voidLedgerEntry, deleteLedgerEntry, fetchLedgerEntries, fetchLedgerAccounts } from './accountingService';
 import { TENANT } from '../config';
 import { uploadReceipt, verifyReceiptWithAI } from './driveService';
@@ -388,7 +389,8 @@ export function fetchPayments(): Promise<PaymentDoc[]> {
   return cached('payments:all', fetchPaymentsRaw);
 }
 
-export async function getNextPaymentNumber(): Promise<string> {
+async function peekMaxPaymentSeq(): Promise<number> {
+  bust('payments:all');
   const current = await fetchPayments();
   let maxSeq = 100;
   current.forEach((p) => {
@@ -398,7 +400,17 @@ export async function getNextPaymentNumber(): Promise<string> {
       if (val > maxSeq) maxSeq = val;
     }
   });
-  return `PMT-${String(maxSeq + 1).padStart(5, '0')}`;
+  return maxSeq;
+}
+
+/** Display-only preview for the payment form. Burns no number. */
+export async function peekNextPaymentNumber(): Promise<string> {
+  return `PMT-${String((await peekMaxPaymentSeq()) + 1).padStart(5, '0')}`;
+}
+
+/** Allocated at save time (createPayment calls this when no number is passed). */
+export async function getNextPaymentNumber(): Promise<string> {
+  return allocateSequentialNumber('pmt', 'PMT', 5, peekMaxPaymentSeq);
 }
 
 /**

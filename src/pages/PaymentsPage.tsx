@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { isBinHamidTenant } from '../tenants';
 import { 
   CreditCard, 
   Plus, 
@@ -57,7 +58,7 @@ import {
   createPayment, 
   voidPayment, 
   editPayment,
-  getNextPaymentNumber, 
+  getNextPaymentNumber, peekNextPaymentNumber, 
   processReceiptFile,
   retryDriveUploadForPayment,
   approvePaymentReceipt,
@@ -109,7 +110,7 @@ export const PaymentsPage: React.FC<{ presetEntryType?: PaymentEntryType }> = ({
   const [newBankNumber, setNewBankNumber] = useState('');
   const [newBankIban, setNewBankIban] = useState('');
   const [newBankBranch, setNewBankBranch] = useState('');
-  const [newBankCurrency, setNewBankCurrency] = useState<'SAR' | 'PKR'>('SAR');
+  const [newBankCurrency, setNewBankCurrency] = useState<'SAR' | 'PKR'>(isBinHamidTenant() ? 'PKR' : 'SAR');
   const [newBankLedgerId, setNewBankLedgerId] = useState<string>('auto');
   const [voidModalOpen, setVoidModalOpen] = useState<boolean>(false);
   const [paymentToVoid, setPaymentToVoid] = useState<PaymentDoc | null>(null);
@@ -175,7 +176,7 @@ export const PaymentsPage: React.FC<{ presetEntryType?: PaymentEntryType }> = ({
   const [selectedCashTillId, setSelectedCashTillId] = useState<string>('');
   const [selectedBankId, setSelectedBankId] = useState<string>('');
   const [enteredAmount, setEnteredAmount] = useState<number>(0);
-  const [amountCurrency, setAmountCurrency] = useState<'SAR' | 'PKR'>('SAR');
+  const [amountCurrency, setAmountCurrency] = useState<'SAR' | 'PKR'>(isBinHamidTenant() ? 'PKR' : 'SAR');
   // Dual ROE: SENT payments (company pays out) use Buying ROE, RECEIVED use Selling ROE.
   const buyRate = useCurrentRate('SAR-PKR-BUY');
   const sellRate = useCurrentRate('SAR-PKR-SELL');
@@ -271,7 +272,7 @@ export const PaymentsPage: React.FC<{ presetEntryType?: PaymentEntryType }> = ({
   // Open Create Payment Modal
   const handleOpenCreateModal = async () => {
     try {
-      const nextNo = await getNextPaymentNumber();
+      const nextNo = await peekNextPaymentNumber();
       setPaymentNo(nextNo);
       setDate(new Date().toISOString().split('T')[0]);
       setEntryType(presetEntryType || 'cash-received');
@@ -280,7 +281,7 @@ export const PaymentsPage: React.FC<{ presetEntryType?: PaymentEntryType }> = ({
       setSelectedCashTillId(cashAccounts[0]?.id || '');
       setSelectedBankId(banks[0]?.id || '');
       setEnteredAmount(0);
-      setAmountCurrency('SAR');
+      setAmountCurrency(isBinHamidTenant() ? 'PKR' : 'SAR');
       setAgainstInvoiceNo('');
       setParticulars('');
       setReceiptDataUrl('');
@@ -1945,7 +1946,6 @@ export const PaymentsPage: React.FC<{ presetEntryType?: PaymentEntryType }> = ({
                   onChange={(e) => setAmountCurrency(e.target.value as 'SAR' | 'PKR')}
                   className="w-full bg-white/10 text-white border border-white/20 rounded px-2 py-1.5 text-xs font-bold"
                 >
-                  <option value="SAR" className="text-slate-900">Saudi Riyal</option>
                   <option value="PKR" className="text-slate-900">Pak Rupees</option>
                 </select>
               </div>
@@ -2350,7 +2350,7 @@ export const PaymentsPage: React.FC<{ presetEntryType?: PaymentEntryType }> = ({
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Currency</label>
               <div className="inline-flex rounded-full border border-slate-300 overflow-hidden">
-                {(['SAR', 'PKR'] as const).map((cur) => (
+                {(isBinHamidTenant() ? (['PKR'] as const) : (['SAR', 'PKR'] as const)).map((cur) => (
                   <button
                     key={cur}
                     type="button"

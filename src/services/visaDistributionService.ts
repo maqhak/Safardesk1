@@ -11,6 +11,7 @@ import { bust, bustPrefix } from './queryCache';
 import { LedgerEntryDoc, LedgerAccountDoc } from '../types/accounting';
 import { collection, getDocs, doc, setDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db, isConfigPlaceholder } from './firebase';
+import { allocateSequentialNumber } from './numberingService';
 import { logAuditEvent } from './userService';
 import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 import { getCurrentRate, getBuyRate, getSellRate } from './exchangeRateService';
@@ -58,18 +59,21 @@ export async function fetchVisaInvoices(): Promise<VisaInvoiceDoc[]> {
 }
 
 export async function getNextInvoiceNumber(): Promise<string> {
-  const invoices = await fetchVisaInvoices();
-  let maxNum = 1000;
-  invoices.forEach((inv) => {
-    // New VV docs use VV-<n>; legacy docs keep their INV-<n> numbers.
-    // Numbering continues from the max across both so VV numbers never collide.
-    const match = inv.invoiceNo.match(/(?:VV|INV)-(\d+)/);
-    if (match) {
-      const val = parseInt(match[1], 10);
-      if (val > maxNum) maxNum = val;
-    }
+  // Allocated at save time only (called once per distribution batch).
+  return allocateSequentialNumber('vv', 'VV', 0, async () => {
+    const invoices = await fetchVisaInvoices();
+    let maxNum = 1000;
+    invoices.forEach((inv) => {
+      // New VV docs use VV-<n>; legacy docs keep their INV-<n> numbers.
+      // Numbering continues from the max across both so VV numbers never collide.
+      const match = inv.invoiceNo.match(/(?:VV|INV)-(\d+)/);
+      if (match) {
+        const val = parseInt(match[1], 10);
+        if (val > maxNum) maxNum = val;
+      }
+    });
+    return maxNum;
   });
-  return `VV-${maxNum + 1}`;
 }
 
 export async function createVisaDistributionBatch(params: {

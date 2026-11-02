@@ -7,7 +7,7 @@ import {
   deleteDoc 
 } from 'firebase/firestore';
 import { db, isConfigPlaceholder } from './firebase';
-import { TicketDoc, TicketSector } from '../types/ticket';
+import { TicketDoc, TicketSector, OldStyleTicketDetail } from '../types/ticket';
 import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 import { UserProfile } from '../types/auth';
 import { LedgerEntryDoc } from '../types/agent';
@@ -266,6 +266,10 @@ export interface TicketRefundDetails {
   refundAirlineReceivableSAR?: number;
   refundCustomerPayableSAR?: number;
   refundNote?: string;
+  // Old-style (Bin Hamid legacy) panel detail — persisted alongside the
+  // refund so the panel's full breakup (RF dates, cancellation split,
+  // tax breakup) round-trips. Additive only; existing callers unaffected.
+  oldStyle?: OldStyleTicketDetail;
 }
 
 export async function refundTicket(
@@ -292,6 +296,7 @@ export async function refundTicket(
     refundAirlineReceivableSAR: details.refundAirlineReceivableSAR,
     refundCustomerPayableSAR: details.refundCustomerPayableSAR,
     refundNote: details.refundNote || details.reason,
+    ...(details.oldStyle ? { oldStyle: details.oldStyle } : {}),
   };
 
   tickets[index] = updated;
@@ -312,6 +317,7 @@ export async function refundTicket(
         refundAirlineReceivableSAR: details.refundAirlineReceivableSAR ?? null,
         refundCustomerPayableSAR: details.refundCustomerPayableSAR ?? null,
         refundNote: details.refundNote || details.reason,
+        ...(details.oldStyle ? { oldStyle: details.oldStyle } : {}),
       }));
     } catch (err) {
       // No false success: surface the real error. Next fetchTickets() merge

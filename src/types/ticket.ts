@@ -104,4 +104,66 @@ export interface TicketDoc {
   refundAirlineReceivableSAR?: number;
   refundCustomerPayableSAR?: number;
   refundNote?: string;
+  // Old-style (Bin Hamid legacy software) panel detail — additive only.
+  // The old ticket/refund forms carry fields SafarDesk never collected
+  // (detailed tax breakup, RF dates, cancellation charges, contact block).
+  // Stored as one optional object so existing pages/services are untouched.
+  oldStyle?: OldStyleTicketDetail;
+}
+
+// Detailed tax breakup from the legacy ticket/refund forms.
+export interface OldStyleTaxBreakup {
+  apt?: number; // A.P.T / S.P
+  ced?: number; // C.E.D / P.K.
+  rg?: number; // R.G.
+  yq?: number; // Y.Q.
+  yr?: number; // Y.R.
+  xt?: number; // X.T (sum of the four A/L tax values)
+  pk?: number; // PK
+  pb?: number; // PB
+  otaxA22?: number; // O.Tax (A22)
+  kbA?: number; // K.B (A/L)
+  kbP?: number; // K.B (P)
+  srb?: number; // SRB TAX
+  otaxP?: number; // O.Tax (P)
+  otaxP22?: number; // O.Tax (P22)
+  spStaff?: number; // S.P. (Staff)
+  salesF?: number; // Sales (F)
+  purF?: number; // Pur (F)
+  // Sale-form amounts (the legacy sale form uses amounts, not percents).
+  comm?: number; // Commission
+  wtA?: number; // WHT (A)
+  psfA?: number; // P.S.F. (A)
+  psfP?: number; // P.S.F. (P)
+  wtP?: number; // WHT (P)
+  spP?: number; // S.P. (P)
+}
+
+export interface OldStyleTicketDetail {
+  siNo?: string;
+  validationDate?: string;
+  alType?: string; // D / I / U / H / V
+  system?: string; // Sabre / Galileo / Amadeus / Online / none
+  fiNo?: string;
+  exo?: string;
+  systemPnr?: string;
+  salesman?: string;
+  mobile?: string;
+  address?: string;
+  telephone?: string;
+  email?: string;
+  idCardNo?: string;
+  reference?: string;
+  // Per-sector A/L taxes from the legacy form (up to 4 name+value pairs each).
+  sectorTaxes?: { name: string; value: number }[][];
+  // Raw sector rows as typed (class + date text), for round-trip fidelity.
+  sectorClasses?: string[];
+  sectorDatesRaw?: string[];
+  taxBreakup?: OldStyleTaxBreakup;
+  // Refund-only legacy fields.
+  rfAirlineDate?: string;
+  rfPartyDate?: string;
+  cancelChgA?: number;
+  cancelChgP?: number;
+  rfRefNo?: string;
 }

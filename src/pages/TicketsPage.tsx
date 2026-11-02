@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { isBinHamidTenant } from '../tenants';
 import { useNavigate } from 'react-router-dom';
 import { 
   Plane, 
@@ -768,7 +769,7 @@ export const TicketsPage: React.FC = () => {
                   className="px-3 py-2.5 bg-white border border-slate-300 rounded-lg text-sm font-bold"
                 >
                   <option value="PKR">PKR</option>
-                  <option value="USD">USD</option>
+                  {!isBinHamidTenant() && <option value="USD">USD</option>}
                 </select>
               </div>
             </div>
@@ -790,7 +791,7 @@ export const TicketsPage: React.FC = () => {
                     className="px-3 py-2.5 bg-white border border-slate-300 rounded-lg text-sm font-bold"
                   >
                     <option value="PKR">PKR</option>
-                    <option value="USD">USD</option>
+                    {!isBinHamidTenant() && <option value="USD">USD</option>}
                   </select>
                 </div>
               </div>

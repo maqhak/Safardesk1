@@ -48,12 +48,16 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { PremiumPattern } from '../ui/PremiumPattern';
 import { checkCan } from '../../hooks/useCan';
 import { useSidebarCollapsed } from '../../hooks/useSidebarCollapsed';
+import { isBinHamidTenant } from '../../tenants';
 
 interface NavChild {
   name: string;
   path: string;
   module?: AppModule;
   children?: NavChild[];
+  // Tenant gate: when set, this child is visible ONLY on that tenant
+  // (e.g. 'BINHAMID' for the Bin Hamid old-style panels).
+  tenantKey?: string;
 }
 
 interface NavItem {
@@ -116,6 +120,8 @@ const ALL_NAV_ITEMS: NavItem[] = [
       { name: 'Ticket List', path: '/tickets/list', module: 'Tickets' },
       { name: 'Ticket Sale', path: '/tickets/sale', module: 'Tickets' },
       { name: 'Ticket Refund', path: '/tickets/refund', module: 'Tickets' },
+      { name: 'Old Ticket Entry', path: '/tickets/old-sale', module: 'Tickets', tenantKey: 'BINHAMID' },
+      { name: 'Old Ticket Refund', path: '/tickets/old-refund', module: 'Tickets', tenantKey: 'BINHAMID' },
     ],
   },
   { name: 'Flights', path: '/masters', module: 'Masters', icon: Plane },
@@ -342,7 +348,14 @@ export const TopNavbar: React.FC = () => {
     }
 
     if (role === 'owner') {
-      return ALL_NAV_ITEMS;
+      // Tenant-gated children stay hidden outside their tenant, even
+      // for owners — otherwise every tenant's owner would see them.
+      if (isBinHamidTenant()) return ALL_NAV_ITEMS;
+      return ALL_NAV_ITEMS.map((item) => {
+        if (!item.children) return item;
+        const kids = item.children.filter((c) => !c.tenantKey);
+        return { ...item, children: kids };
+      });
     }
 
     // For Staff: show only modules where 'view' is enabled in their permissions matrix
@@ -351,7 +364,7 @@ export const TopNavbar: React.FC = () => {
       return checkCan(userProfile, item.module, 'view');
     }).map((item) => {
       if (!item.children) return item;
-      const kids = item.children.filter((c) => !c.module || checkCan(userProfile, c.module, 'view'));
+      const kids = item.children.filter((c) => (!c.module || checkCan(userProfile, c.module, 'view')) && (!c.tenantKey || isBinHamidTenant()));
       return kids.length > 0 ? { ...item, children: kids } : { ...item, children: undefined };
     });
   }, [role, userProfile]);

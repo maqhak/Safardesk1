@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { isBinHamidTenant } from '../tenants';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -51,7 +52,7 @@ export const InvoiceCreatePage: React.FC = () => {
   const [dueDate, setDueDate] = useState('');
   const [partyId, setPartyId] = useState('');
   const [incomeAccountId, setIncomeAccountId] = useState('');
-  const [currency, setCurrency] = useState<'SAR' | 'PKR'>('SAR');
+  const [currency, setCurrency] = useState<'SAR' | 'PKR'>(isBinHamidTenant() ? 'PKR' : 'SAR');
   const [rate, setRate] = useState(() => getSellRate() || 0); // Dual ROE: revenue uses Selling ROE
   const [lines, setLines] = useState<ManualInvoiceLine[]>([blankLine()]);
   const [discount, setDiscount] = useState(0);
@@ -295,7 +296,7 @@ export const InvoiceCreatePage: React.FC = () => {
           <div>
             <label className={labelCls}>Currency</label>
             <select value={currency} onChange={(e) => setCurrency(e.target.value as 'SAR' | 'PKR')} className={inputCls}>
-              <option value="SAR">SAR</option>
+              {(!isBinHamidTenant() || isEditMode) && <option value="SAR">SAR</option>}
               <option value="PKR">PKR</option>
             </select>
           </div>

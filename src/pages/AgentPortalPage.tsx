@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { isBinHamidTenant } from '../tenants';
 import { 
   Building, 
   FileCheck, 
@@ -66,7 +67,7 @@ export const AgentPortalPage: React.FC = () => {
   const [agentRequests, setAgentRequests] = useState<VisaRequestDoc[]>([]);
 
   // Ledger state for this agent
-  const [currency, setCurrency] = useState<'SAR' | 'PKR' | 'USD'>('SAR');
+  const [currency, setCurrency] = useState<'SAR' | 'PKR' | 'USD'>(isBinHamidTenant() ? 'PKR' : 'SAR');
   const [agentAccount, setAgentAccount] = useState<LedgerAccountDoc | null>(null);
   const [agentEntries, setAgentEntries] = useState<LedgerEntryDoc[]>([]);
   const [activeVoucherNo, setActiveVoucherNo] = useState<string | null>(null);
@@ -226,7 +227,7 @@ export const AgentPortalPage: React.FC = () => {
         }
         actions={
           <div className="flex items-center gap-2">
-            <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
+            <div className={isBinHamidTenant() ? 'hidden' : 'flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold'}>
               <button
                 type="button"
                 onClick={() => setCurrency('SAR')}

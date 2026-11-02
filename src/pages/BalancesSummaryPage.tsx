@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { isBinHamidTenant } from '../tenants';
 import { 
   Scale, 
   Search, 
@@ -48,7 +49,7 @@ export const BalancesSummaryPage: React.FC = () => {
   const [accounts, setAccounts] = useState<LedgerAccountDoc[]>([]);
   const [entries, setEntries] = useState<LedgerEntryDoc[]>([]);
   const [search, setSearch] = useState<string>('');
-  const [currency, setCurrency] = useState<'SAR' | 'PKR' | 'USD'>('SAR');
+  const [currency, setCurrency] = useState<'SAR' | 'PKR' | 'USD'>(isBinHamidTenant() ? 'PKR' : 'SAR');
   const [bankModalOpen, setBankModalOpen] = useState(false);
   const [savingBank, setSavingBank] = useState(false);
   const [newBankName, setNewBankName] = useState('');
@@ -223,7 +224,7 @@ export const BalancesSummaryPage: React.FC = () => {
         actions={
           <div className="flex items-center gap-2">
             {/* SAR / PKR currency view toggle */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <div className={isBinHamidTenant() ? 'hidden' : 'flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200'}>
               <button
                 type="button"
                 onClick={() => setCurrency('SAR')}

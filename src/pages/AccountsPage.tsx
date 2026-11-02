@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { isBinHamidTenant } from '../tenants';
 import { useNavigate } from 'react-router-dom';
 import { 
   Calculator, 
@@ -109,7 +110,7 @@ export const AccountsPage: React.FC = () => {
   const [accountSearch, setAccountSearch] = useState<string>('');
 
   // Currency Toggle: SAR / PKR / USD
-  const [currency, setCurrency] = useState<'SAR' | 'PKR' | 'USD'>('SAR');
+  const [currency, setCurrency] = useState<'SAR' | 'PKR' | 'USD'>(isBinHamidTenant() ? 'PKR' : 'SAR');
 
   // Period Filter
   const [periodPreset, setPeriodPreset] = useState<'all' | 'this_month' | 'last_month' | 'this_year' | 'custom'>('all');
@@ -542,7 +543,7 @@ export const AccountsPage: React.FC = () => {
           actions={
             <div className="flex items-center gap-2">
               {/* Requirement 4: SAR ⇄ PKR toggle button */}
-              <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+              <div className={isBinHamidTenant() ? 'hidden' : 'flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200'}>
                 <button
                   type="button"
                   onClick={() => setCurrency('SAR')}
