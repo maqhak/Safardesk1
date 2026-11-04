@@ -1251,7 +1251,6 @@ export const JournalVouchersPage: React.FC = () => {
                 >
                   <option value="SAR" className="text-slate-900">Saudi Riyal</option>
                   <option value="PKR" className="text-slate-900">Pak Rupees</option>
-                  <option value="USD" className="text-slate-900">US Dollar</option>
                 </select>
               </div>
               <div>
@@ -1619,6 +1618,7 @@ export const JournalVouchersPage: React.FC = () => {
                   onChange={(e) => setEntryCurrency(e.target.value as 'SAR' | 'PKR' | 'USD')}
                   className="w-full bg-white/10 text-white border border-white/20 rounded px-2 py-1.5 text-xs font-bold"
                 >
+                  <option value="SAR" className="text-slate-900">Saudi Riyal</option>
                   <option value="PKR" className="text-slate-900">Pak Rupees</option>
                 </select>
               </div>

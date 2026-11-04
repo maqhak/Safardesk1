@@ -1345,7 +1345,6 @@ export const AccountsPage: React.FC = () => {
               >
                 <option value="SAR">SAR — Saudi Riyal</option>
                 <option value="PKR">PKR — Pakistani Rupee</option>
-                <option value="USD">USD — US Dollar</option>
               </select>
             </div>
             <div>

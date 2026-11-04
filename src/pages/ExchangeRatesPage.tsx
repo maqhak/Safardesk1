@@ -510,7 +510,6 @@ export const ExchangeRatesPage: React.FC = () => {
               className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0e2c4c]/20 focus:border-[#0e2c4c]"
             >
               <option value="SAR/PKR">SAR/PKR (Saudi Riyal)</option>
-              <option value="USD/PKR">USD/PKR (US Dollar)</option>
               <option value="AED/PKR">AED/PKR (UAE Dirham)</option>
             </select>
           </div>

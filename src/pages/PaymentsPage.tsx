@@ -665,7 +665,7 @@ export const PaymentsPage: React.FC<{ presetEntryType?: PaymentEntryType }> = ({
     }
     // Receipt is never dropped: either the original receipt or a staged
     // replacement must be present.
-    const receiptKept = editReceiptReplaced ? Boolean(editReceiptDataUrl) : Boolean(paymentToEdit.receiptFile);
+    const receiptKept = editReceiptReplaced ? Boolean(editReceiptDataUrl) : Boolean(paymentToEdit.receiptFile || paymentToEdit.receiptFileName);
     if (!receiptKept) {
       showError('RECEIPT RULE: A payment CANNOT be saved without an attached receipt photo/PDF.');
       return;
@@ -1946,6 +1946,7 @@ export const PaymentsPage: React.FC<{ presetEntryType?: PaymentEntryType }> = ({
                   onChange={(e) => setAmountCurrency(e.target.value as 'SAR' | 'PKR')}
                   className="w-full bg-white/10 text-white border border-white/20 rounded px-2 py-1.5 text-xs font-bold"
                 >
+                  <option value="SAR" className="text-slate-900">Saudi Riyal</option>
                   <option value="PKR" className="text-slate-900">Pak Rupees</option>
                 </select>
               </div>
