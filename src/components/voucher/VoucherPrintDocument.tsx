@@ -363,9 +363,6 @@ export const VoucherPrintDocument: React.FC<{
 
           <div className="fsv-metabar">
             <div><span className="fsv-lbl">COMPANY VOUCHER NO.</span><span className="fsv-val">{voucher.voucherNo}</span></div>
-            {(subVendorDisplay || (voucher as any).shirkaName) && (
-              <div style={{ justifyContent: 'center' }}><span className="fsv-lbl">SUB-VENDOR</span><span className="fsv-val">{subVendorDisplay || (voucher as any).shirkaName}</span></div>
-            )}
             {(voucher as any).reference && (
               <div style={{ justifyContent: 'center' }}><span className="fsv-lbl">REFERENCE NUMBER</span><span className="fsv-val">{(voucher as any).reference}</span></div>
             )}
