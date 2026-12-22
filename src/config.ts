@@ -129,6 +129,21 @@ const envFirebaseConfig: FirebaseConfig = (() => {
       firestoreDatabaseId: import.meta.env.VITE_FIREBASE_DATABASE_ID || '(default)',
     };
   }
+  // Tenant isolation: on a real hostname that matches no tenant, never
+  // fall back to another project's data. Placeholder config disables
+  // Firestore network (see services/firebase.ts). Localhost keeps legacy dev.
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+  if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+    return {
+      apiKey: 'Placeholder-NoTenantMatched',
+      authDomain: 'placeholder.firebaseapp.com',
+      projectId: 'placeholder-no-tenant',
+      storageBucket: '',
+      messagingSenderId: '',
+      appId: '',
+      firestoreDatabaseId: '(default)',
+    };
+  }
   return {
     apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyDemo-SafarDesk-TravelCRM-PlaceholderKey',
     authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'safardesk-travel-crm.firebaseapp.com',
@@ -191,7 +206,15 @@ export function clearCustomFirebaseConfig(): void {
   localStorage.removeItem(CUSTOM_FIREBASE_CONFIG_KEY);
 }
 
-export const firebaseConfig: FirebaseConfig = loadCustomFirebaseConfig() || envFirebaseConfig;
+// Tenant isolation: a saved custom config may never point a known tenant
+// hostname at a different tenant's project.
+const resolvedTenantForConfig = resolveTenant();
+const customConfig = loadCustomFirebaseConfig();
+export const firebaseConfig: FirebaseConfig =
+  customConfig &&
+  (!resolvedTenantForConfig || customConfig.projectId === resolvedTenantForConfig.projectId)
+    ? customConfig
+    : envFirebaseConfig;
 
 export const TENANT_KEY = (() => {
   const tenant = resolveTenant();

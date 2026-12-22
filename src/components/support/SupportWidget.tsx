@@ -107,7 +107,8 @@ export const SupportWidget: React.FC = () => {
 
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
             <p className="text-xs text-slate-500">
-              Describe the issue. Our team will resolve it and reply here.
+              Describe the issue in English or Roman Urdu. Our team will
+              resolve it and reply here in your language.
             </p>
 
             <label className="block text-xs font-semibold text-slate-700">
@@ -143,7 +144,7 @@ export const SupportWidget: React.FC = () => {
                 onChange={(e) => setMessage(e.target.value)}
                 rows={4}
                 maxLength={4000}
-                placeholder="What happened, and what did you expect?"
+                placeholder="What happened? / Kya masla hai, tafseel likhein"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm font-normal"
               />
             </label>
