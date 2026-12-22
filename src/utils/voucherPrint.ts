@@ -1,36 +1,35 @@
 /**
- * Download Voucher as PDF.
- * Opens a clean window containing ONLY the voucher print document (no
- * modal, sidebar, or page content — that's what used to push the voucher
- * onto a second page) and triggers the browser print dialog, where the
- * user picks "Save as PDF". The voucher's own @page A4 + 1-page fit CSS
- * travels with the cloned node, so the PDF is exactly one page.
+ * Download Voucher as PDF — direct file download (no print dialog).
+ * Renders the voucher print document (.fsv-root) to a canvas and saves it
+ * as exactly one A4 page via jsPDF, the way the working download behaved.
  */
-export function downloadVoucherPDF(voucherNo: string): void {
-  const node =
-    document.querySelector('.fsv-root:not(.fsv-preview)') ||
-    document.querySelector('.fsv-root');
+export async function downloadVoucherPDF(voucherNo: string): Promise<void> {
+  const node = (document.querySelector('.fsv-root:not(.fsv-preview)') ||
+    document.querySelector('.fsv-root')) as HTMLElement | null;
   if (!node) {
     window.print();
     return;
   }
-  const win = window.open('', '_blank');
-  if (!win) {
-    // Pop-up blocked — fall back to the in-page print.
+  try {
+    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+      import('html2canvas'),
+      import('jspdf'),
+    ]);
+    const canvas = await html2canvas(node, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      logging: false,
+    });
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageW = 210;
+    const pageH = 297;
+    const imgW = pageW;
+    const imgH = Math.min(pageH, (canvas.height * pageW) / canvas.width);
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, imgW, imgH);
+    pdf.save(`${voucherNo} voucher PDF.pdf`);
+  } catch {
+    // Canvas capture failed (e.g. tainted image) — fall back to print dialog.
     window.print();
-    return;
   }
-  win.document.write(
-    `<!DOCTYPE html><html><head><title>Voucher ${voucherNo}</title>` +
-      `<base href="${window.location.origin}/">` +
-      `<style>body{margin:0;background:#fff}.fsv-root{position:static!important;left:auto!important;margin:0 auto;}</style>` +
-      `</head><body>${(node as HTMLElement).outerHTML}</body></html>`
-  );
-  win.document.close();
-  win.focus();
-  setTimeout(() => {
-    try {
-      win.print();
-    } catch { /* user closed the window */ }
-  }, 400);
 }

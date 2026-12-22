@@ -140,7 +140,7 @@ export const VoucherPrintDocument: React.FC<{
   const infants = pax.filter(p => p.ageType === 'Infant').length;
   const stays = voucher.hotelStays || [];
   const sectors = voucher.sectors || [];
-  const totalNights = stays.reduce((s, h) => s + (h.nights || 0), 0);
+  const totalNights = stays.reduce((s, h) => s + (Number(h.nights) || 0), 0);
 
   const fd = voucher.flightDetails;
   const arrivalSector = sectors.find(s => /^arrival/i.test(s.type));
@@ -166,7 +166,9 @@ export const VoucherPrintDocument: React.FC<{
     if (!iso) return '—';
     const d = new Date(iso);
     if (isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    return `${dd}/${mm}/${d.getFullYear()}`;
   };
   const createdStr = fmtDate(voucher.createdAt);
 
@@ -481,7 +483,7 @@ export const VoucherPrintDocument: React.FC<{
                 <div className="fsv-stamp">AUTHORIZED<br />SIGNATURE</div>
               )}
             </div>
-            <div style={{ justifyContent: 'center' }}><span className="fsv-k">AUTHORIZED SIGNATURE</span></div>
+            <div style={{ justifyContent: 'center', textAlign: 'center' }}><span className="fsv-k">AUTHORIZED SIGNATURE</span><span style={{ fontSize: '2.2mm', fontStyle: 'italic', color: '#555' }}>This is a system-generated voucher and does not require a signature.</span></div>
           </div>
 
           <div className="fsv-foot">
