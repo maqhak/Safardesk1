@@ -23,17 +23,18 @@ export async function downloadVoucherPDF(voucherNo: string): Promise<void> {
   stage.appendChild(clone);
   document.body.appendChild(stage);
   try {
-    const [{ toPng }, { jsPDF }] = await Promise.all([
+    const [{ toJpeg }, { jsPDF }] = await Promise.all([
       import('html-to-image'),
       import('jspdf'),
     ]);
-    const dataUrl = await toPng(clone, {
-      pixelRatio: 2.5,
+    const dataUrl = await toJpeg(clone, {
+      quality: 0.92,
+      pixelRatio: 2,
       backgroundColor: '#ffffff',
       cacheBust: true,
     });
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    pdf.addImage(dataUrl, 'PNG', 0, 0, 210, 297);
+    pdf.addImage(dataUrl, 'JPEG', 0, 0, 210, 297);
     pdf.save(`${voucherNo} voucher PDF.pdf`);
   } catch (err) {
     console.error('Voucher PDF download failed:', err);
