@@ -1,7 +1,8 @@
 /**
  * Download Voucher as PDF — direct file download (no print dialog).
- * Renders the voucher print document (.fsv-root) to a canvas and saves it
- * as exactly one A4 page via jsPDF, the way the working download behaved.
+ * Renders the voucher print document (.fsv-root) with html-to-image
+ * (html2canvas fails on Tailwind v4 oklch colors) and saves it stretched
+ * over exactly one full A4 page via jsPDF.
  */
 export async function downloadVoucherPDF(voucherNo: string): Promise<void> {
   const node = (document.querySelector('.fsv-root:not(.fsv-preview)') ||
@@ -10,36 +11,34 @@ export async function downloadVoucherPDF(voucherNo: string): Promise<void> {
     window.print();
     return;
   }
+  // Clone into a visible-position offscreen stage so capture alignment is
+  // exact (the live node sits at left:-12000px for print).
+  const stage = document.createElement('div');
+  stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;background:#fff;z-index:-1;';
+  const clone = node.cloneNode(true) as HTMLElement;
+  clone.style.position = 'static';
+  clone.style.left = 'auto';
+  clone.style.margin = '0 auto';
+  clone.style.width = '210mm';
+  stage.appendChild(clone);
+  document.body.appendChild(stage);
   try {
-    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-      import('html2canvas'),
+    const [{ toPng }, { jsPDF }] = await Promise.all([
+      import('html-to-image'),
       import('jspdf'),
     ]);
-    const canvas = await html2canvas(node, {
-      scale: 2,
-      useCORS: true,
+    const dataUrl = await toPng(clone, {
+      pixelRatio: 2.5,
       backgroundColor: '#ffffff',
-      logging: false,
-      windowWidth: 794,
-      onclone: (doc) => {
-        const el = doc.querySelector('.fsv-root:not(.fsv-preview)') as HTMLElement | null;
-        if (el) {
-          el.style.position = 'static';
-          el.style.left = 'auto';
-          el.style.margin = '0';
-          el.style.width = '210mm';
-        }
-      },
+      cacheBust: true,
     });
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const pageW = 210;
-    const pageH = 297;
-    const imgW = pageW;
-    const imgH = Math.min(pageH, (canvas.height * pageW) / canvas.width);
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, imgW, imgH);
+    pdf.addImage(dataUrl, 'PNG', 0, 0, 210, 297);
     pdf.save(`${voucherNo} voucher PDF.pdf`);
-  } catch {
-    // Canvas capture failed (e.g. tainted image) — fall back to print dialog.
+  } catch (err) {
+    console.error('Voucher PDF download failed:', err);
     window.print();
+  } finally {
+    stage.remove();
   }
 }

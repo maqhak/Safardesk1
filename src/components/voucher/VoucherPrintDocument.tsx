@@ -233,16 +233,16 @@ export const VoucherPrintDocument: React.FC<{
           body * { visibility:hidden !important; }
           .fsv-root:not(.fsv-preview), .fsv-root:not(.fsv-preview) * { visibility:visible !important; }
           .fsv-root.fsv-preview { display:none !important; }
-          .fsv-root:not(.fsv-preview) { position:absolute !important; left:0 !important; top:0 !important; width:210mm !important; height:297mm !important; margin:0 !important; overflow:hidden !important; }
+          .fsv-root:not(.fsv-preview) { position:absolute !important; left:0 !important; right:0 !important; top:0 !important; width:210mm !important; height:297mm !important; margin:0 auto !important; overflow:hidden !important; }
           .fsv-page { width:210mm !important; height:297mm !important; overflow:hidden !important; page-break-after:avoid; }
           .fsv-fit { width:210mm !important; height:297mm !important; min-height:0 !important; box-sizing:border-box !important; }
         }
-        .fsv-page { width:210mm; height:297mm; overflow:hidden; position:relative; background:#fff; }
+        .fsv-page { width:210mm; height:297mm; overflow:hidden; position:relative; background:#fff; margin:0 auto; }
         .fsv-watermark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:50; }
         .fsv-watermark span { display:flex; align-items:center; justify-content:center; text-align:center; width:54mm; height:54mm; border-radius:50%; border:1.6mm solid currentColor; box-shadow:inset 0 0 0 1mm #fff, inset 0 0 0 1.9mm currentColor; font-size:6.5mm; font-weight:bold; letter-spacing:1.2mm; line-height:1.35; padding:6mm; opacity:0.17; transform:rotate(-16deg); }
         .fsv-watermark.ok span { color:#15803d; }
         .fsv-watermark.no span { color:#b91c1c; }
-        .fsv-fit { width:210mm; transform-origin:top left; position:relative; padding:7mm 8mm; display:flex; flex-direction:column; box-sizing:border-box; min-height:297mm; }
+        .fsv-fit { width:100%; transform-origin:top center; position:relative; padding:6mm 7mm; display:flex; flex-direction:column; box-sizing:border-box; min-height:297mm; margin:0 auto; }
         .fsv-fit > * { flex-shrink:0; min-width:0; }
         .fsv-vhead { display:flex; align-items:stretch; justify-content:space-between; gap:4mm; }
         .fsv-sketch { width:44mm; }
@@ -335,7 +335,7 @@ export const VoucherPrintDocument: React.FC<{
 
       <div className="fsv-page">
         <div className={`fsv-watermark ${wm.cls}`}><span>{wm.text}</span></div>
-        <div ref={innerRef} className="fsv-fit" style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+        <div ref={innerRef} className="fsv-fit" style={{ transform: `scale(${scale})`, transformOrigin: 'top center' }}>
 
           <div className="fsv-vhead">
             <div className="fsv-sketch"><div className="fsv-arch"><img src={imgKaaba} alt="Kaaba Shareef" /></div></div>
