@@ -228,10 +228,14 @@ export const VoucherPrintDocument: React.FC<{
         .fsv-root { position:absolute; left:-12000px; top:0; width:210mm; font-family:Arial,Helvetica,sans-serif; color:#111; background:var(--fsv-pagebg); }
         .fsv-root.fsv-preview { position:static; width:210mm; margin:0 auto; box-shadow:0 4px 24px rgba(0,0,0,.25); }
         @media print {
-          .fsv-root { position:static; width:auto; height:297mm; overflow:hidden; }
-          .fsv-root.fsv-preview { box-shadow:none; margin:0; }
-          .fsv-page { height:297mm; overflow:hidden; }
-          @page { size:A4; margin:0; }
+          @page { size:A4 portrait; margin:0; }
+          html, body { margin:0 !important; padding:0 !important; background:#fff !important; }
+          body * { visibility:hidden !important; }
+          .fsv-root:not(.fsv-preview), .fsv-root:not(.fsv-preview) * { visibility:visible !important; }
+          .fsv-root.fsv-preview { display:none !important; }
+          .fsv-root:not(.fsv-preview) { position:absolute !important; left:0 !important; top:0 !important; width:210mm !important; height:297mm !important; margin:0 !important; overflow:hidden !important; }
+          .fsv-page { width:210mm !important; height:297mm !important; overflow:hidden !important; page-break-after:avoid; }
+          .fsv-fit { width:210mm !important; height:297mm !important; min-height:0 !important; box-sizing:border-box !important; }
         }
         .fsv-page { width:210mm; height:297mm; overflow:hidden; position:relative; background:#fff; }
         .fsv-watermark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:50; }

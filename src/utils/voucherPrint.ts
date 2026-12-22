@@ -20,6 +20,16 @@ export async function downloadVoucherPDF(voucherNo: string): Promise<void> {
       useCORS: true,
       backgroundColor: '#ffffff',
       logging: false,
+      windowWidth: 794,
+      onclone: (doc) => {
+        const el = doc.querySelector('.fsv-root:not(.fsv-preview)') as HTMLElement | null;
+        if (el) {
+          el.style.position = 'static';
+          el.style.left = 'auto';
+          el.style.margin = '0';
+          el.style.width = '210mm';
+        }
+      },
     });
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const pageW = 210;
