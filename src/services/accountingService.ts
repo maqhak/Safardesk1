@@ -1308,6 +1308,46 @@ export function pilgrimDetailsText(
 }
 
 /**
+ * Pilgrim lines behind an aggregated entry (vendor purchase cost / margin),
+ * or [] when the entry already carries its own passport in particulars.
+ */
+export function entryPilgrimLines(
+  entry: { particulars?: string; invoiceRef?: string | null },
+  pilgrimsByInvoice?: Map<string, LedgerPilgrimDetail[]>
+): LedgerPilgrimDetail[] {
+  if (!pilgrimsByInvoice || !entry.invoiceRef) return [];
+  if ((entry.particulars || '').includes('PP:')) return [];
+  return pilgrimsByInvoice.get(entry.invoiceRef.trim().toUpperCase()) || [];
+}
+
+/**
+ * Passport number(s) for the separate Passport No column in Excel/CSV
+ * downloads, so a ledger can be tallied passport-wise (sir, 22/12/2026).
+ * Aggregated entries list every pilgrim's passport; per-pax entries give
+ * their own. '' when the entry has no passport at all.
+ */
+export function passportNumbersText(
+  entry: { particulars?: string; invoiceRef?: string | null },
+  pilgrimsByInvoice?: Map<string, LedgerPilgrimDetail[]>
+): string {
+  const lines = entryPilgrimLines(entry, pilgrimsByInvoice);
+  if (lines.length > 0) {
+    return lines.map((l) => (l.passportNumber || '').trim()).filter(Boolean).join('; ');
+  }
+  const p = entry.particulars || '';
+  const pp = p.match(/PP:\s*([A-Za-z0-9]+)/);
+  if (pp) return pp[1].toUpperCase();
+  const bare = p.match(/\b[A-Z]{2}\d{7,}\b/);
+  return bare ? bare[0] : '';
+}
+
+/** PNR written inside particulars (ticket entries), for its own column. */
+export function extractPnr(particulars?: string): string {
+  const m = (particulars || '').match(/PNR:\s*([A-Za-z0-9]{6})\b/);
+  return m ? m[1].toUpperCase() : '';
+}
+
+/**
  * CSV / Excel Export of any Ledger Statement
  */
 export function exportLedgerToCSV(
@@ -1327,10 +1367,10 @@ export function exportLedgerToCSV(
   lines.push('');
 
   // Table Header
-  lines.push('Date,Type,Trans.#,Particulars,Inv-Ref,Rate,Debit (' + c + '),Credit (' + c + '),Running Balance (' + c + '),Status');
+  lines.push('Date,Type,Trans.#,Particulars,Passport No,Inv-Ref,Rate,Debit (' + c + '),Credit (' + c + '),Running Balance (' + c + '),Status');
 
   // Previous Balance Row
-  lines.push(`"—","Opening","—","Previous Balance (B/F)","—","—",0.00,0.00,${statement.previousBalance.toFixed(2)},"Active"`);
+  lines.push(`"—","Opening","—","Previous Balance (B/F)","","—","—",0.00,0.00,${statement.previousBalance.toFixed(2)},"Active"`);
 
   // Data rows — void entries are excluded entirely (owner rule: deleted = gone)
   statement.rows.filter((r) => !r.entry.isVoid).forEach((r) => {
@@ -1345,7 +1385,7 @@ export function exportLedgerToCSV(
     const voucherRef = e.voucherNo ? ` [Voucher: ${e.voucherNo}]` : '';
 
     lines.push(
-      `"${e.date}","${e.entryType}","${transNo}","${particularsEscaped}${voucherRef}","${invRef}",${Number(e.rate).toFixed(2)},${debit.toFixed(2)},${credit.toFixed(2)},${r.runningBalance.toFixed(2)},"${status}"`
+      `"${e.date}","${e.entryType}","${transNo}","${particularsEscaped}${voucherRef}","${passportNumbersText(e, pilgrimsByInvoice)}","${invRef}",${Number(e.rate).toFixed(2)},${debit.toFixed(2)},${credit.toFixed(2)},${r.runningBalance.toFixed(2)},"${status}"`
     );
   });
 
@@ -1381,28 +1421,60 @@ function statementTableRows(
   const c = statement.currency;
   const showRate = c === 'PKR'; // exchange rate shown only in PKR ledger/entries
   const rows: Array<Array<string | number>> = [];
-  const header: Array<string | number> = ['S#', 'Date', 'Inv/Vou', 'Description', 'PNR / Passport', 'Ticket # / Group', 'Sector'];
+  // Passport No is its OWN column (separate from PNR) so the downloaded
+  // ledger can be tallied/filtered passport-wise in Excel (sir, 22/12/2026).
+  const header: Array<string | number> = ['S#', 'Date', 'Inv/Vou', 'Description', 'Passport No', 'PNR', 'Ticket # / Group', 'Sector'];
   if (showRate) header.push('Rate (1 SAR = PKR)');
   header.push(`Debit (${c})`, `Credit (${c})`, `Balance (${c})`);
   rows.push(header);
-  const opening: Array<string | number> = ['', '—', '—', 'Previous Balance (B/F)', '', '', ''];
+  const opening: Array<string | number> = ['', '—', '—', 'Previous Balance (B/F)', '', '', '', ''];
   if (showRate) opening.push('');
   opening.push(0, 0, Number(statement.previousBalance.toFixed(2)));
   rows.push(opening);
-  statement.rows.filter((r) => !r.entry.isVoid).forEach((r, i) => {
+  let serial = 0;
+  statement.rows.filter((r) => !r.entry.isVoid).forEach((r) => {
     const e = r.entry;
     const s = toSampleLedgerRow(e.particulars, e.invoiceRef, e.transNo, (e as any).voucherNo);
-    const pilgrims = pilgrimDetailsText(e, pilgrimsByInvoice);
-    if (pilgrims) s.description = `${s.description} | ${pilgrims}`;
     const debit = c === 'SAR' ? e.debitSAR : e.debitPKR;
     const credit = c === 'SAR' ? e.creditSAR : e.creditPKR;
+    const pnr = extractPnr(e.particulars);
+    const lines = entryPilgrimLines(e, pilgrimsByInvoice);
+    if (lines.length > 0) {
+      // Aggregated vendor/margin entry: ONE ROW PER PILGRIM so every
+      // passport sits in its own cell for tallying. Amounts and balance
+      // ride on the first pilgrim row only — totals stay exactly as posted.
+      lines.forEach((l, li) => {
+        serial += 1;
+        const row: Array<string | number> = [
+          serial,
+          fmtDateDMY(e.date),
+          s.invVou || '—',
+          `${l.pilgrimName || 'Pilgrim'} — ${s.description}`,
+          (l.passportNumber || '').trim(),
+          pnr,
+          l.groupCode || s.ticketNo,
+          s.sector,
+        ];
+        if (showRate) row.push(li === 0 ? Number(Number(e.rate).toFixed(2)) : '');
+        if (li === 0) {
+          row.push(Number(debit.toFixed(2)), Number(credit.toFixed(2)), Number(r.runningBalance.toFixed(2)));
+        } else {
+          row.push('', '', '');
+        }
+        rows.push(row);
+      });
+      return;
+    }
+    serial += 1;
+    const ticketNo = s.ticketNo || (/^\d{3}-\d{4}-\d{6}$/.test(e.invoiceRef || '') ? (e.invoiceRef as string) : '');
     const row: Array<string | number> = [
-      i + 1,
+      serial,
       fmtDateDMY(e.date),
       s.invVou || '—',
       s.description + (e.isVoid ? ` (VOIDED: ${e.voidReason || 'Voided'})` : ''),
-      s.pnr,
-      s.ticketNo,
+      passportNumbersText(e, pilgrimsByInvoice) || s.pnr,
+      pnr,
+      ticketNo,
       s.sector,
     ];
     if (showRate) row.push(Number(Number(e.rate).toFixed(2)));
