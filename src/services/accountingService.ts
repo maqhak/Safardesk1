@@ -1277,12 +1277,43 @@ export function computeLedgerStatement(
   };
 }
 
+/** One pilgrim (mutamer) on a visa invoice, for ledger detail display. */
+export interface LedgerPilgrimDetail {
+  pilgrimName: string;
+  passportNumber: string;
+  groupCode?: string;
+}
+
+/**
+ * Pilgrim details for a ledger entry whose particulars do not already carry
+ * them. Agent entries are posted one line per pax (name + PP in particulars),
+ * but vendor purchase-cost and margin entries are single aggregated lines —
+ * their pilgrims live on the visa invoice (invoiceRef). Returns '' when the
+ * entry already shows a passport or no invoice lines are known, so existing
+ * rows never duplicate. Support issue 22/12/2026 (F&S): vendor ledger must
+ * show mutamer details.
+ */
+export function pilgrimDetailsText(
+  entry: { particulars?: string; invoiceRef?: string | null },
+  pilgrimsByInvoice?: Map<string, LedgerPilgrimDetail[]>
+): string {
+  if (!pilgrimsByInvoice || !entry.invoiceRef) return '';
+  if ((entry.particulars || '').includes('PP:')) return '';
+  const lines = pilgrimsByInvoice.get(entry.invoiceRef.trim().toUpperCase());
+  if (!lines || lines.length === 0) return '';
+  const parts = lines.map((l) =>
+    `${l.pilgrimName || 'Pilgrim'} (PP: ${l.passportNumber || '—'}${l.groupCode ? `, ${l.groupCode}` : ''})`
+  );
+  return `Pilgrims (${lines.length}): ${parts.join('; ')}`;
+}
+
 /**
  * CSV / Excel Export of any Ledger Statement
  */
 export function exportLedgerToCSV(
   statement: LedgerStatementSummary,
-  companyName: string
+  companyName: string,
+  pilgrimsByInvoice?: Map<string, LedgerPilgrimDetail[]>
 ): void {
   const lines: string[] = [];
   const c = statement.currency;
@@ -1307,7 +1338,8 @@ export function exportLedgerToCSV(
     const debit = c === 'SAR' ? e.debitSAR : e.debitPKR;
     const credit = c === 'SAR' ? e.creditSAR : e.creditPKR;
     const status = e.isVoid ? `VOIDED (${e.voidReason || 'Voided'})` : 'Valid';
-    const particularsEscaped = `"${(e.particulars || '').replace(/"/g, '""')}"`;
+    const pilgrims = pilgrimDetailsText(e, pilgrimsByInvoice);
+    const particularsEscaped = `"${((e.particulars || '') + (pilgrims ? ` | ${pilgrims}` : '')).replace(/"/g, '""')}"`;
     const invRef = e.invoiceRef || '—';
     const transNo = e.transNo || '—';
     const voucherRef = e.voucherNo ? ` [Voucher: ${e.voucherNo}]` : '';
@@ -1342,7 +1374,10 @@ function ledgerDownloadName(statement: LedgerStatementSummary, ext: string): str
   return `ledger_${statement.account.accountCode}_${statement.currency}_${new Date().toISOString().split('T')[0]}.${ext}`;
 }
 
-function statementTableRows(statement: LedgerStatementSummary): Array<Array<string | number>> {
+function statementTableRows(
+  statement: LedgerStatementSummary,
+  pilgrimsByInvoice?: Map<string, LedgerPilgrimDetail[]>
+): Array<Array<string | number>> {
   const c = statement.currency;
   const showRate = c === 'PKR'; // exchange rate shown only in PKR ledger/entries
   const rows: Array<Array<string | number>> = [];
@@ -1357,6 +1392,8 @@ function statementTableRows(statement: LedgerStatementSummary): Array<Array<stri
   statement.rows.filter((r) => !r.entry.isVoid).forEach((r, i) => {
     const e = r.entry;
     const s = toSampleLedgerRow(e.particulars, e.invoiceRef, e.transNo, (e as any).voucherNo);
+    const pilgrims = pilgrimDetailsText(e, pilgrimsByInvoice);
+    if (pilgrims) s.description = `${s.description} | ${pilgrims}`;
     const debit = c === 'SAR' ? e.debitSAR : e.debitPKR;
     const credit = c === 'SAR' ? e.creditSAR : e.creditPKR;
     const row: Array<string | number> = [
@@ -1380,7 +1417,11 @@ function statementTableRows(statement: LedgerStatementSummary): Array<Array<stri
 }
 
 /** Real CSV download of the ledger statement (detailed sample-style columns). */
-export function exportLedgerDetailedCSV(statement: LedgerStatementSummary, companyName: string): void {
+export function exportLedgerDetailedCSV(
+  statement: LedgerStatementSummary,
+  companyName: string,
+  pilgrimsByInvoice?: Map<string, LedgerPilgrimDetail[]>
+): void {
   const c = statement.currency;
   const aoa: Array<Array<string | number>> = [
     [`STATEMENT OF ACCOUNT: ${statement.account.title.toUpperCase()} (${statement.account.accountCode})`],
@@ -1389,7 +1430,7 @@ export function exportLedgerDetailedCSV(statement: LedgerStatementSummary, compa
     [`Statement Period: ${statement.periodLabel}`, `Generated: ${new Date().toLocaleString()}`],
     [],
   ];
-  const tableRows = statementTableRows(statement);
+  const tableRows = statementTableRows(statement, pilgrimsByInvoice);
   aoa.push(...tableRows);
   aoa.push([], []);
   aoa.push(
@@ -1455,7 +1496,12 @@ function fmtBalCrDr(n: number): string {
  * TICKET # | SECTOR | DEBIT | CREDIT | BALANCE (Cr/Dr). One pax per single line,
  * ~35 rows per portrait A4 page.
  */
-export function exportLedgerToPDF(statement: LedgerStatementSummary, companyName: string, companyCity?: string): void {
+export function exportLedgerToPDF(
+  statement: LedgerStatementSummary,
+  companyName: string,
+  companyCity?: string,
+  pilgrimsByInvoice?: Map<string, LedgerPilgrimDetail[]>
+): void {
   const c = statement.currency;
   const NAVY: [number, number, number] = [14, 44, 76];
   const GOLD: [number, number, number] = [201, 162, 39];
@@ -1553,7 +1599,7 @@ export function exportLedgerToPDF(statement: LedgerStatementSummary, companyName
       fmtDateDMY(e.date),
       e.entryType || '',
       e.transNo || '',
-      e.particulars + (e.isVoid ? ' (VOIDED)' : ''),
+      e.particulars + (pilgrimDetailsText(e, pilgrimsByInvoice) ? ` | ${pilgrimDetailsText(e, pilgrimsByInvoice)}` : '') + (e.isVoid ? ' (VOIDED)' : ''),
       e.invoiceRef || '—',
     ];
     if (showRate) row.push(e.rate ? Number(e.rate).toFixed(2) : '—');
