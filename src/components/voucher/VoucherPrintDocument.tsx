@@ -246,7 +246,7 @@ export const VoucherPrintDocument: React.FC<{
         .fsv-fit > * { flex-shrink:0; min-width:0; }
         .fsv-vhead { display:flex; align-items:stretch; justify-content:space-between; gap:4mm; }
         .fsv-sketch { width:44mm; }
-        .fsv-sketch .fsv-arch { width:44mm; height:30mm; overflow:hidden; border:1.2mm solid var(--fsv-acc); border-radius:22mm 22mm 3mm 3mm; background:#eee; }
+        .fsv-sketch .fsv-arch { width:44mm; height:30mm; overflow:hidden; border:none; border-radius:22mm 22mm 3mm 3mm; background:#eee; }
         .fsv-sketch img { width:100%; height:100%; object-fit:cover; display:block; filter:var(--fsv-imgf); }
         .fsv-under { text-align:center; font-size:3.2mm; font-weight:bold; margin-top:1.5mm; }
         .fsv-brand { flex:1; min-width:0; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; }
