@@ -30,6 +30,8 @@ import { useCan } from '../hooks/useCan';
 import { usePresetSearch } from '../hooks/useDeepOpen';
 import { fetchVisas, saveVisasBatch, saveVisaImportBatch, updateVisa, deleteVisasBatch, VisaDoc } from '../services/visaService';
 import { fetchVendors } from '../services/masterService';
+import { fetchMofaReportRows, exportMofaReportExcel, exportMofaReportPDF } from '../services/mofaReportService';
+import { TENANT } from '../config';
 import { VendorDoc } from '../types/master';
 import { logAuditEvent } from '../services/userService';
 import { useAuth } from '../contexts/AuthContext';
@@ -203,6 +205,30 @@ export const VisasPage: React.FC = () => {
   const [vendors, setVendors] = useState<VendorDoc[]>([]);
   const [importVendorId, setImportVendorId] = useState('');
   const [importShirkaId, setImportShirkaId] = useState('');
+  const [exportingMofa, setExportingMofa] = useState<'excel' | 'pdf' | null>(null);
+
+  // Complete MoFA report: ALL uploaded visas in one Excel / one PDF, with
+  // customer, Payable/Receivable amounts and exchange rates (Owner/Staff).
+  const handleMofaReport = async (format: 'excel' | 'pdf') => {
+    setExportingMofa(format);
+    try {
+      const rows = await fetchMofaReportRows();
+      if (rows.length === 0) {
+        showError('No MoFA visas uploaded yet — nothing to download.');
+        return;
+      }
+      if (format === 'excel') {
+        await exportMofaReportExcel(rows, TENANT.companyName);
+      } else {
+        await exportMofaReportPDF(rows, TENANT.companyName);
+      }
+      success(`MoFA report downloaded — ${rows.length} visas in one ${format === 'excel' ? 'Excel' : 'PDF'} file.`);
+    } catch (err: any) {
+      showError('MoFA report download failed: ' + (err?.message || err));
+    } finally {
+      setExportingMofa(null);
+    }
+  };
 
   const loadVisas = async () => {
     setLoading(true);
@@ -771,14 +797,30 @@ export const VisasPage: React.FC = () => {
             >
               Filter
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<Download className="w-3.5 h-3.5" />}
-              onClick={() => success('Exporting visa manifest to Excel / CSV.')}
-            >
-              Export
-            </Button>
+            {canManage && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Download className="w-3.5 h-3.5" />}
+                  disabled={exportingMofa !== null}
+                  onClick={() => handleMofaReport('excel')}
+                  title="All uploaded MoFA visas in one Excel — customer, amounts and exchange rates"
+                >
+                  {exportingMofa === 'excel' ? 'Preparing…' : 'MoFA Excel'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Download className="w-3.5 h-3.5" />}
+                  disabled={exportingMofa !== null}
+                  onClick={() => handleMofaReport('pdf')}
+                  title="All uploaded MoFA visas in one PDF — customer, amounts and exchange rates"
+                >
+                  {exportingMofa === 'pdf' ? 'Preparing…' : 'MoFA PDF'}
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
