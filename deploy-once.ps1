@@ -28,7 +28,9 @@ $projects = @(
   'safardesk-bin-hamid',
   'safardesk-ibex',
   'safardesk-irfan-travels',
-  'safardesk-mannat-aviation'
+  'safardesk-mannat-aviation',
+  'safardesk-muslim-holidays',
+  'safardesk-serene-travels'
 )
 
 foreach ($p in $projects) {

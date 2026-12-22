@@ -4,6 +4,7 @@ import { TopNavbar } from '../navigation/TopNavbar';
 import { TENANT } from '../../config';
 import { getCurrentRate } from '../../services/exchangeRateService';
 import { useSidebarCollapsed } from '../../hooks/useSidebarCollapsed';
+import { SupportWidget } from '../support/SupportWidget';
 
 export const AppShell: React.FC = () => {
   const [sidebarCollapsed] = useSidebarCollapsed();
@@ -38,6 +39,7 @@ export const AppShell: React.FC = () => {
         </div>
       </footer>
       </div>
+      <SupportWidget />
     </div>
   );
 };
