@@ -58,8 +58,11 @@ import {
   postBalancedTransaction, 
   exportLedgerToCSV,
   exportLedgerDetailedCSV,
-  exportLedgerToPDF 
+  exportLedgerToPDF,
+  pilgrimDetailsText,
+  LedgerPilgrimDetail
 } from '../services/accountingService';
+import { fetchVisaInvoices } from '../services/visaDistributionService';
 import { VoucherQuickModal } from '../components/accounting/VoucherQuickModal';
 import { ReceiptViewerModal } from '../components/accounting/ReceiptViewerModal';
 import { DeleteConfirmModal } from '../components/accounting/DeleteConfirmModal';
@@ -101,6 +104,10 @@ export const AccountsPage: React.FC = () => {
   const [entries, setEntries] = useState<LedgerEntryDoc[]>([]);
   const [vvCount, setVvCount] = useState<number>(0);
   const [pilgrimCount, setPilgrimCount] = useState<number>(0);
+  // Mutamer details per visa invoice (VV no. -> pax lines). Vendor purchase-cost
+  // entries are single aggregated lines, so their pilgrims are shown from the
+  // invoice under Particulars (support issue 22/12/2026, F&S vendor ledger).
+  const [pilgrimsByInvoice, setPilgrimsByInvoice] = useState<Map<string, LedgerPilgrimDetail[]>>(new Map());
 
   // Selected Account
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
@@ -193,10 +200,18 @@ export const AccountsPage: React.FC = () => {
       bust('ledger:entries:all');
       bustPrefix('ledger:entries:');
       bust('ledger:accounts');
-      const [accList, entList] = await Promise.all([
+      const [accList, entList, visaInvoices] = await Promise.all([
         fetchLedgerAccounts(),
         fetchLedgerEntries(),
+        fetchVisaInvoices().catch(() => []),
       ]);
+      const paxMap = new Map<string, LedgerPilgrimDetail[]>();
+      for (const inv of visaInvoices as any[]) {
+        if (inv?.invoiceNo && Array.isArray(inv.lines) && inv.lines.length > 0) {
+          paxMap.set(String(inv.invoiceNo).trim().toUpperCase(), inv.lines);
+        }
+      }
+      setPilgrimsByInvoice(paxMap);
 
       // If current user is agent, restrict account list to their linked account
       let availableAccounts = accList;
@@ -448,7 +463,7 @@ export const AccountsPage: React.FC = () => {
   // Export CSV (kept for compatibility)
   const handleExport = () => {
     if (!statement) return;
-    exportLedgerToCSV(statement, company.companyName);
+    exportLedgerToCSV(statement, company.companyName, pilgrimsByInvoice);
     success(`Statement for ${statement.account.accountCode} exported to CSV.`);
   };
 
@@ -459,7 +474,7 @@ export const AccountsPage: React.FC = () => {
       return;
     }
     try {
-      exportLedgerDetailedCSV(statement, company.companyName);
+      exportLedgerDetailedCSV(statement, company.companyName, pilgrimsByInvoice);
       success(`Statement for ${statement.account.accountCode} downloaded as CSV.`);
     } catch (e: any) {
       showError('CSV export failed: ' + (e.message || 'Unknown error'));
@@ -473,7 +488,7 @@ export const AccountsPage: React.FC = () => {
       return;
     }
     try {
-      exportLedgerToPDF(statement, company.companyName, (company as any).city || '');
+      exportLedgerToPDF(statement, company.companyName, (company as any).city || '', pilgrimsByInvoice);
       success(`Statement for ${statement.account.accountCode} downloaded as PDF.`);
     } catch (e: any) {
       showError('PDF export failed: ' + (e.message || 'Unknown error'));
@@ -974,6 +989,13 @@ export const AccountsPage: React.FC = () => {
                         {isVoid && e.voidReason && (
                           <div className="text-[10px] text-rose-600 font-semibold mt-0.5 not-line-through">
                             ⚠ {e.voidReason}
+                          </div>
+                        )}
+                        {/* Mutamer details for aggregated entries (vendor purchase
+                            cost / margin) whose particulars carry no pax lines */}
+                        {pilgrimDetailsText(e, pilgrimsByInvoice) && (
+                          <div className="text-[10px] text-slate-600 leading-snug mt-0.5 break-words">
+                            {pilgrimDetailsText(e, pilgrimsByInvoice)}
                           </div>
                         )}
                         {/* Drive Proof link with security enforcement / Inline Voice Note Player */}
