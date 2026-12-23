@@ -1580,11 +1580,11 @@ export function exportLedgerToPDF(
   const DARK: [number, number, number] = [30, 41, 59];
   const GREY: [number, number, number] = [100, 116, 139];
 
-  // Portrait (vertical) A4 statement
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const pageW = 210;
-  const pageH = 297;
-  const margin = 10;
+  // Landscape (horizontal) A4 statement
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageW = 297;
+  const pageH = 210;
+  const margin = 12;
   const printDate = new Date().toLocaleDateString('en-GB');
 
   const money = (n: number) => n !== 0 ? n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00';
@@ -1593,7 +1593,7 @@ export function exportLedgerToPDF(
   // ---- Header (matches the print view) ----
   doc.setTextColor(...NAVY);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
+  doc.setFontSize(17);
   doc.text(companyName.toUpperCase(), margin, 14);
 
   // Gold accent line under company name
@@ -1679,22 +1679,22 @@ export function exportLedgerToPDF(
     body.push(row);
   });
 
-  // Column widths (portrait A4 usable width = 190mm); Particulars takes the rest
+  // Column widths (landscape A4 usable width = 273mm); Particulars takes the rest
   const colStyles: Record<number, any> = {
-    0: { cellWidth: 17 },
-    1: { cellWidth: 15 },
-    2: { cellWidth: 19 },
+    0: { cellWidth: 22 },
+    1: { cellWidth: 20 },
+    2: { cellWidth: 24 },
     3: { cellWidth: 'auto' },
-    4: { cellWidth: 17 },
+    4: { cellWidth: 24 },
   };
   let idx = 5;
   if (showRate) {
-    colStyles[idx] = { cellWidth: 12, halign: 'right' };
+    colStyles[idx] = { cellWidth: 16, halign: 'right' };
     idx += 1;
   }
-  colStyles[idx] = { cellWidth: 21, halign: 'right' };
-  colStyles[idx + 1] = { cellWidth: 21, halign: 'right' };
-  colStyles[idx + 2] = { cellWidth: 23, halign: 'right' };
+  colStyles[idx] = { cellWidth: 28, halign: 'right' };
+  colStyles[idx + 1] = { cellWidth: 28, halign: 'right' };
+  colStyles[idx + 2] = { cellWidth: 30, halign: 'right' };
 
   autoTable(doc, {
     startY: infoY + 19,
@@ -1702,10 +1702,11 @@ export function exportLedgerToPDF(
     body,
     theme: 'grid',
     margin: { left: margin, right: margin, bottom: 14 },
+    tableWidth: pageW - margin * 2,
     styles: {
       font: 'helvetica',
-      fontSize: 7.5,
-      cellPadding: 1.2,
+      fontSize: 8,
+      cellPadding: 1.8,
       overflow: 'linebreak',
       lineWidth: 0.1,
       lineColor: [203, 213, 225],
@@ -1753,7 +1754,7 @@ export function exportLedgerToPDF(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.text(`Total Debit: ${c} ${money(statement.totalDebit)}`, margin, afterY + 10.5);
-  doc.text(`Total Credit: ${c} ${money(statement.totalCredit)}`, margin + 55, afterY + 10.5);
+  doc.text(`Total Credit: ${c} ${money(statement.totalCredit)}`, margin + 70, afterY + 10.5);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(...NAVY);
   doc.text(`Closing Balance: ${c} ${money(statement.closingBalance)}`, pageW - margin, afterY + 10.5, { align: 'right' });
