@@ -8,8 +8,8 @@ import { Button } from '../components/ui/Button';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useCan } from '../hooks/useCan';
-import { fetchLedgerAccounts, fetchLedgerEntries, voidLedgerEntry, postBalancedTransaction } from '../services/accountingService';
-import { createManualInvoice, fetchInvoiceIncomeAccounts, fetchManualInvoices } from '../services/invoiceService';
+import { fetchLedgerAccounts, fetchLedgerEntries, voidLedgerEntry } from '../services/accountingService';
+import { createManualInvoice, fetchManualInvoices } from '../services/invoiceService';
 import { getCurrentRate, getSellRate } from '../services/exchangeRateService';
 import { LedgerAccountDoc } from '../types/accounting';
 import { ManualInvoiceLine, ManualInvoiceDoc } from '../types/invoice';
@@ -31,7 +31,7 @@ const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-slate
 /**
  * Accounts → Invoices → New Invoice.
  * Manual invoice entry: Bill To (any ledger account), line items, discount,
- * currency + rate. Saving posts Dr Party / Cr Income to the ledger.
+ * currency + rate. Document only — saving posts nothing to the ledger.
  */
 export const InvoiceCreatePage: React.FC = () => {
   const navigate = useNavigate();
@@ -46,12 +46,10 @@ export const InvoiceCreatePage: React.FC = () => {
 
   const [saving, setSaving] = useState(false);
   const [accounts, setAccounts] = useState<LedgerAccountDoc[]>([]);
-  const [incomeAccounts, setIncomeAccounts] = useState<LedgerAccountDoc[]>([]);
 
   const [date, setDate] = useState(todayStr());
   const [dueDate, setDueDate] = useState('');
   const [partyId, setPartyId] = useState('');
-  const [incomeAccountId, setIncomeAccountId] = useState('');
   const [currency, setCurrency] = useState<'SAR' | 'PKR'>(isBinHamidTenant() ? 'PKR' : 'SAR');
   const [rate, setRate] = useState(() => getSellRate() || 0); // Dual ROE: revenue uses Selling ROE
   const [lines, setLines] = useState<ManualInvoiceLine[]>([blankLine()]);
@@ -61,10 +59,8 @@ export const InvoiceCreatePage: React.FC = () => {
   useEffect(() => {
     (async () => {
       try {
-        const [accs, inc] = await Promise.all([fetchLedgerAccounts(), fetchInvoiceIncomeAccounts()]);
+        const accs = await fetchLedgerAccounts();
         setAccounts(accs.filter((a) => a.isActive !== false));
-        setIncomeAccounts(inc);
-        if (inc.length > 0 && !isEditMode) setIncomeAccountId(inc[0].id);
       } catch { /* lists stay empty */ }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,7 +81,6 @@ export const InvoiceCreatePage: React.FC = () => {
         setDate(found.date || todayStr());
         setDueDate(found.dueDate || '');
         setPartyId(found.partyId || '');
-        setIncomeAccountId(found.incomeAccountId || '');
         setCurrency(found.currency || 'SAR');
         setRate(found.rate || 0);
         setLines((found.lines || []).length > 0
@@ -104,7 +99,6 @@ export const InvoiceCreatePage: React.FC = () => {
   }, [editId]);
 
   const party = accounts.find((a) => a.id === partyId);
-  const incomeAccount = incomeAccounts.find((a) => a.id === incomeAccountId);
 
   const subtotal = useMemo(() => lines.reduce((s, l) => s + (l.amount || 0), 0), [lines]);
   const total = Math.max(0, subtotal - (discount || 0));
@@ -121,13 +115,12 @@ export const InvoiceCreatePage: React.FC = () => {
   };
 
   /**
-   * Edit save — no update function exists in invoiceService, so this mirrors
-   * the approved VV edit pattern: void the old ledger legs and post fresh
-   * legs under the SAME invoice number, updating the same document in place
-   * (the invoice itself is never marked void).
+   * Edit save — updates the same document in place under the SAME invoice
+   * number. Any legacy ledger legs are voided; nothing is reposted, so the
+   * invoice never reflects in the ledger.
    */
   const handleSaveEdit = async () => {
-    if (!editingInvoice || !party || !incomeAccount) return;
+    if (!editingInvoice || !party) return;
     if (lines.filter((l) => l.description.trim()).length === 0) { showError('Add at least one line item with a description.'); return; }
     if (total <= 0) { showError('Invoice total must be greater than zero.'); return; }
     if (currency === 'SAR' && !(rate > 0)) { showError('Enter a valid SAR → PKR rate.'); return; }
@@ -143,18 +136,6 @@ export const InvoiceCreatePage: React.FC = () => {
       for (const e of mine) {
         await voidLedgerEntry(e.id, `Invoice ${editingInvoice.invoiceNo} edited`, userProfile?.uid || userProfile?.email || 'unknown');
       }
-      await postBalancedTransaction({
-        date,
-        entryType: 'Invoice',
-        transNo: editingInvoice.invoiceNo,
-        particulars: `Manual Invoice ${editingInvoice.invoiceNo} — ${party.title}${notes.trim() ? ` (${notes.trim()})` : ''}`,
-        invoiceRef: editingInvoice.invoiceNo,
-        rate: rate || 0,
-        debitAccountId: party.id,
-        creditAccountId: incomeAccount.id,
-        amountSAR: Math.round(totalSAR * 100) / 100,
-        createdBy: userProfile?.uid || userProfile?.email || 'unknown',
-      });
       const updated: ManualInvoiceDoc = {
         ...editingInvoice,
         date,
@@ -162,8 +143,8 @@ export const InvoiceCreatePage: React.FC = () => {
         partyId: party.id,
         partyName: party.title,
         partyType: party.accountType,
-        incomeAccountId: incomeAccount.id,
-        incomeAccountName: incomeAccount.title,
+        incomeAccountId: '',
+        incomeAccountName: '',
         currency,
         rate: rate || 0,
         lines: lines.filter((l) => l.description.trim()).map((l) => ({ ...l })),
@@ -186,7 +167,7 @@ export const InvoiceCreatePage: React.FC = () => {
           localStorage.setItem(MANUAL_INVOICES_LOCAL_KEY, JSON.stringify(list.map((x) => (x.id === editingInvoice.id ? updated : x))));
         }
       } catch { /* local mirror best-effort */ }
-      success(`Invoice ${updated.invoiceNo} updated and reposted to ledger.`);
+      success(`Invoice ${updated.invoiceNo} updated.`);
       navigate('/accounts/invoices');
     } catch (err: any) {
       showError(err?.message || 'Could not update invoice.');
@@ -200,12 +181,10 @@ export const InvoiceCreatePage: React.FC = () => {
     if (isEditMode) {
       if (!editingInvoice) { showError('Invoice not loaded yet.'); return; }
       if (!party) { showError('Please select Bill To (party).'); return; }
-      if (!incomeAccount) { showError('Please select the Income Account.'); return; }
       await handleSaveEdit();
       return;
     }
     if (!party) { showError('Please select Bill To (party).'); return; }
-    if (!incomeAccount) { showError('Please select the Income Account.'); return; }
     if (lines.filter((l) => l.description.trim()).length === 0) { showError('Add at least one line item with a description.'); return; }
     if (total <= 0) { showError('Invoice total must be greater than zero.'); return; }
     if (currency === 'SAR' && !(rate > 0)) { showError('Enter a valid SAR → PKR rate.'); return; }
@@ -217,8 +196,8 @@ export const InvoiceCreatePage: React.FC = () => {
         partyId: party.id,
         partyName: party.title,
         partyType: party.accountType,
-        incomeAccountId: incomeAccount.id,
-        incomeAccountName: incomeAccount.title,
+        incomeAccountId: '',
+        incomeAccountName: '',
         currency,
         rate: rate || 0,
         lines: lines.filter((l) => l.description.trim()).map((l) => ({ ...l })),
@@ -229,7 +208,7 @@ export const InvoiceCreatePage: React.FC = () => {
         totalPKR: Math.round(totalPKR * 100) / 100,
         notes: notes.trim(),
       }, userProfile?.uid || userProfile?.email || 'unknown', userProfile?.displayName || userProfile?.email || '');
-      success(`Invoice ${inv.invoiceNo} saved and posted to ledger.`);
+      success(`Invoice ${inv.invoiceNo} saved.`);
       navigate('/accounts/invoices');
     } catch (err: any) {
       showError(err?.message || 'Could not save invoice.');
@@ -274,7 +253,7 @@ export const InvoiceCreatePage: React.FC = () => {
     <div className="space-y-4">
       <PageHeader
         title={isEditMode ? `Edit Invoice ${editingInvoice?.invoiceNo || ''}` : 'New Invoice'}
-        subtitle={isEditMode ? 'Update the invoice details. Ledger legs are reposted under the same invoice number.' : 'Manual invoice — Bill To, line items, and ledger posting (Dr Party / Cr Income)'}
+        subtitle={isEditMode ? 'Update the invoice details.' : 'Manual invoice — Bill To and line items'}
         actions={
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => navigate('/accounts/invoices')}>Back to Invoices</Button>
@@ -304,8 +283,8 @@ export const InvoiceCreatePage: React.FC = () => {
             <label className={labelCls}>Rate (1 SAR = ? PKR)</label>
             <input type="number" min="0" step="0.01" value={rate || ''} onChange={(e) => setRate(parseFloat(e.target.value) || 0)} className={inputCls} />
           </div>
-          <div className="md:col-span-2">
-            <label className={labelCls}>Bill To (Party — who owes us)</label>
+          <div className="md:col-span-4">
+            <label className={labelCls}>Bill To (Party)</label>
             <select value={partyId} onChange={(e) => setPartyId(e.target.value)} className={inputCls}>
               <option value="">-- Select Party --</option>
               {Object.entries(grouped).map(([type, list]) => (
@@ -313,13 +292,6 @@ export const InvoiceCreatePage: React.FC = () => {
                   {list.map((a) => <option key={a.id} value={a.id}>{a.title} ({a.accountCode})</option>)}
                 </optgroup>
               ))}
-            </select>
-          </div>
-          <div className="md:col-span-2">
-            <label className={labelCls}>Income Account (credit side)</label>
-            <select value={incomeAccountId} onChange={(e) => setIncomeAccountId(e.target.value)} className={inputCls}>
-              <option value="">-- Select Income Account --</option>
-              {incomeAccounts.map((a) => <option key={a.id} value={a.id}>{a.title} ({a.accountCode})</option>)}
             </select>
           </div>
         </div>

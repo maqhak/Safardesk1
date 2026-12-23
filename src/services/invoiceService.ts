@@ -2,14 +2,14 @@
  * Manual Invoice service (Accounts → Invoices).
  * Same robust pattern as vouchers: stripUndefinedDeep on every Firestore
  * write, localStorage mirror, Firestore-first fetch with local fallback.
- * Saving posts a balanced ledger transaction (Dr Party / Cr Income) so
- * the party's balance reflects the invoice immediately. Voiding posts a
- * mirror reversal for each ledger leg (via voidLedgerEntry).
+ * Invoices are documents only: saving does NOT post anything to the
+ * ledger (no income side). Void/delete still reverse any legacy ledger
+ * legs from before this change so old entries do not linger.
  */
 import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
 import { db, isConfigPlaceholder } from './firebase';
 import { stripUndefinedDeep } from '../utils/firestoreSanitize';
-import { fetchLedgerAccounts, postBalancedTransaction, voidLedgerEntry, fetchLedgerEntries } from './accountingService';
+import { voidLedgerEntry, fetchLedgerEntries } from './accountingService';
 import { ManualInvoiceDoc, MANUAL_INVOICE_PREFIX } from '../types/invoice';
 import { UserProfile } from '../types/auth';
 import { logAuditEvent } from './userService';
@@ -85,7 +85,7 @@ export async function nextManualInvoiceNo(): Promise<string> {
 }
 
 /**
- * Create a manual invoice + post to ledger (Dr Party / Cr Income).
+ * Create a manual invoice. Document only — nothing is posted to the ledger.
  * Throws on sync failure so the UI never shows a false success.
  */
 export async function createManualInvoice(
@@ -105,21 +105,6 @@ export async function createManualInvoice(
     createdBy,
     createdByName,
     createdAt: now,
-  });
-
-  // Ledger: Dr Party (receivable) / Cr Income — transNo + invoiceRef = invoiceNo
-  // so the entry links back to this invoice in Ledgers / Balances.
-  await postBalancedTransaction({
-    date: invoice.date,
-    entryType: 'Invoice',
-    transNo: invoice.invoiceNo,
-    particulars: `Manual Invoice ${invoice.invoiceNo} — ${invoice.partyName}${invoice.notes ? ` (${invoice.notes})` : ''}`,
-    invoiceRef: invoice.invoiceNo,
-    rate: invoice.rate,
-    debitAccountId: invoice.partyId,
-    creditAccountId: invoice.incomeAccountId,
-    amountSAR: invoice.totalSAR,
-    createdBy,
   });
 
   // Persist invoice (local first so a sync failure still leaves a trace,
@@ -197,25 +182,3 @@ export async function deleteManualInvoice(
   }).catch(() => {});
 }
 
-/** Income-type ledger accounts for the credit-side dropdown. Creates a
- *  default "Income — Services" account when the tenant has no income account. */
-export async function fetchInvoiceIncomeAccounts() {
-  const accounts = await fetchLedgerAccounts();
-  const income = accounts.filter((a) => a.accountType === 'income' && a.isActive !== false);
-  if (income.length > 0) return income;
-  // No income account yet — create the default one.
-  const { saveLedgerAccount } = await import('./accountingService');
-  const created = await saveLedgerAccount({
-    id: 'acc-sys-services',
-    accountCode: 'SYS-007',
-    accountType: 'income',
-    title: 'Income — Services',
-    isSystem: true,
-    isActive: true,
-    openingBalanceSAR: 0,
-    openingBalancePKR: 0,
-    createdAt: new Date().toISOString(),
-    createdBy: 'system',
-  } as any);
-  return [created];
-}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Eye, Printer, Ban, Plus, Search, Trash2, Pencil, Download } from 'lucide-react';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -110,7 +111,7 @@ export const InvoicesPage: React.FC = () => {
     <div className="space-y-4">
       <PageHeader
         title="Invoices"
-        subtitle="Manual invoices (MINV-…) — each invoice posts Dr Party / Cr Income to the ledger"
+        subtitle="Manual invoices (MINV-…)"
         actions={canCreate ? <Button variant="primary" size="sm" onClick={() => navigate('/accounts/invoices/new')} rightIcon={<Plus className="w-3.5 h-3.5" />}>New Invoice</Button> : undefined}
       />
 
@@ -201,8 +202,14 @@ export const InvoicesPage: React.FC = () => {
             </div>
           }
         >
-          {/* Branded A4 print document (print only) */}
-          <InvoicePrintDocument invoice={selected} company={company} />
+          {/* Branded A4 print document — portalled to <body> so print starts
+              at the top of page 1 instead of below the modal layout. */}
+          {createPortal(
+            <div className="inv-print-portal">
+              <InvoicePrintDocument invoice={selected} company={company} />
+            </div>,
+            document.body,
+          )}
           <div className="space-y-4 py-2 text-xs print:hidden">
             <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-100">
               <div className="text-center text-[11px] font-bold text-slate-500 uppercase tracking-wider py-2 bg-white border-b border-slate-200">A4 Invoice Preview</div>

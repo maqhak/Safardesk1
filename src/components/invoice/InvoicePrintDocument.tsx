@@ -26,13 +26,13 @@ export const InvoicePrintDocument: React.FC<{
       <style>{`
         .inv-root { position:absolute; left:-12000px; top:0; width:210mm; box-sizing:border-box; padding:12mm; font-family:Arial,Helvetica,sans-serif; color:#111; background:#fff; }
         .inv-root.inv-preview { position:static; width:210mm; margin:0 auto; box-shadow:0 4px 24px rgba(0,0,0,.25); }
+        .inv-print-portal { display:none; }
         @media print {
           @page { size:A4 portrait; margin:0; }
           html, body { margin:0 !important; padding:0 !important; background:#fff !important; }
-          body * { visibility:hidden !important; }
-          .inv-root:not(.inv-preview), .inv-root:not(.inv-preview) * { visibility:visible !important; }
-          .inv-root.inv-preview { display:none !important; }
-          .inv-root:not(.inv-preview) { position:absolute !important; left:0 !important; right:0 !important; top:0 !important; width:210mm !important; margin:0 auto !important; }
+          body > *:not(.inv-print-portal) { display:none !important; }
+          .inv-print-portal { display:block !important; }
+          .inv-root:not(.inv-preview) { position:static !important; left:auto !important; top:auto !important; width:210mm !important; margin:0 auto !important; }
         }
         .inv-head { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1.2mm solid #0e2c4c; padding-bottom:4mm; }
         .inv-brand { font-size:8mm; font-weight:900; color:#0e2c4c; letter-spacing:.3mm; }
