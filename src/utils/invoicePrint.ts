@@ -17,7 +17,6 @@ export async function downloadInvoicePDF(invoiceNo: string): Promise<void> {
   clone.style.left = 'auto';
   clone.style.margin = '0 auto';
   clone.style.width = '210mm';
-  clone.style.padding = '12mm';
   clone.style.boxSizing = 'border-box';
   stage.appendChild(clone);
   document.body.appendChild(stage);
@@ -33,7 +32,12 @@ export async function downloadInvoicePDF(invoiceNo: string): Promise<void> {
       cacheBust: true,
     });
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    pdf.addImage(dataUrl, 'JPEG', 0, 0, 210, 297);
+    // Preserve aspect ratio (no stretched look): fit width, centre vertically
+    // when the invoice is shorter than a full page.
+    const img = new Image();
+    await new Promise<void>((resolve) => { img.onload = () => resolve(); img.src = dataUrl; });
+    const h = Math.min(297, (210 * img.naturalHeight) / img.naturalWidth);
+    pdf.addImage(dataUrl, 'JPEG', 0, (297 - h) / 2, 210, h);
     pdf.save(`Invoice-${invoiceNo}.pdf`);
   } catch (err) {
     console.error('Invoice PDF download failed:', err);

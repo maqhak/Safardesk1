@@ -24,12 +24,15 @@ export const InvoicePrintDocument: React.FC<{
   return (
     <div className={`inv-root${preview ? ' inv-preview' : ''}`}>
       <style>{`
-        .inv-root { position:absolute; left:-12000px; top:0; width:210mm; font-family:Arial,Helvetica,sans-serif; color:#111; background:#fff; }
+        .inv-root { position:absolute; left:-12000px; top:0; width:210mm; box-sizing:border-box; padding:12mm; font-family:Arial,Helvetica,sans-serif; color:#111; background:#fff; }
         .inv-root.inv-preview { position:static; width:210mm; margin:0 auto; box-shadow:0 4px 24px rgba(0,0,0,.25); }
         @media print {
-          .inv-root { position:static; width:auto; }
-          .inv-root.inv-preview { box-shadow:none; margin:0; }
-          @page { size:A4; margin:12mm; }
+          @page { size:A4 portrait; margin:0; }
+          html, body { margin:0 !important; padding:0 !important; background:#fff !important; }
+          body * { visibility:hidden !important; }
+          .inv-root:not(.inv-preview), .inv-root:not(.inv-preview) * { visibility:visible !important; }
+          .inv-root.inv-preview { display:none !important; }
+          .inv-root:not(.inv-preview) { position:absolute !important; left:0 !important; right:0 !important; top:0 !important; width:210mm !important; margin:0 auto !important; }
         }
         .inv-head { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1.2mm solid #0e2c4c; padding-bottom:4mm; }
         .inv-brand { font-size:8mm; font-weight:900; color:#0e2c4c; letter-spacing:.3mm; }
@@ -44,10 +47,10 @@ export const InvoicePrintDocument: React.FC<{
         .inv-table th { background:#0e2c4c; color:#fff; text-align:left; padding:2.5mm 3mm; font-size:3mm; letter-spacing:.3mm; border:.35mm solid #0e2c4c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .inv-table th.r, .inv-table td.r { text-align:right; }
         .inv-table td { padding:2.5mm 3mm; border:.35mm solid #555; overflow-wrap:break-word; vertical-align:middle; }
-        .inv-table th:nth-child(1), .inv-table td:nth-child(1) { width:10mm; }
-        .inv-table th:nth-child(3), .inv-table td:nth-child(3) { width:20mm; }
-        .inv-table th:nth-child(4), .inv-table td:nth-child(4) { width:30mm; }
-        .inv-table th:nth-child(5), .inv-table td:nth-child(5) { width:35mm; }
+        .inv-table th:nth-child(1), .inv-table td:nth-child(1) { width:13mm; text-align:center; white-space:nowrap; }
+        .inv-table th:nth-child(3), .inv-table td:nth-child(3) { width:16mm; white-space:nowrap; }
+        .inv-table th:nth-child(4), .inv-table td:nth-child(4) { width:32mm; white-space:nowrap; }
+        .inv-table th:nth-child(5), .inv-table td:nth-child(5) { width:36mm; white-space:nowrap; }
         .inv-table tr:nth-child(even) td { background:#faf8f0; }
         .inv-totals { margin-left:auto; width:80mm; margin-top:5mm; font-size:3.4mm; }
         .inv-totals .row { display:flex; justify-content:space-between; padding:1.8mm 0; border-bottom:.3mm solid #eee; }
@@ -85,7 +88,7 @@ export const InvoicePrintDocument: React.FC<{
       </div>
 
       <table className="inv-table">
-        <thead><tr><th style={{ width: '10mm' }}>#</th><th>Description</th><th className="r" style={{ width: '20mm' }}>Qty</th><th className="r" style={{ width: '30mm' }}>Rate ({cur})</th><th className="r" style={{ width: '35mm' }}>Amount ({cur})</th></tr></thead>
+        <thead><tr><th style={{ width: '13mm' }}>#</th><th>Description</th><th className="r" style={{ width: '20mm' }}>Qty</th><th className="r" style={{ width: '30mm' }}>Rate ({cur})</th><th className="r" style={{ width: '35mm' }}>Amount ({cur})</th></tr></thead>
         <tbody>
           {invoice.lines.map((l, i) => (
             <tr key={l.id}>
