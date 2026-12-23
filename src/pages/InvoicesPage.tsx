@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, Printer, Ban, Plus, Search, Trash2, Pencil } from 'lucide-react';
+import { Eye, Printer, Ban, Plus, Search, Trash2, Pencil, Download } from 'lucide-react';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -14,6 +14,7 @@ import { useCompany } from '../contexts/CompanyContext';
 import { fetchManualInvoices, voidManualInvoice, deleteManualInvoice } from '../services/invoiceService';
 import { ManualInvoiceDoc } from '../types/invoice';
 import { InvoicePrintDocument } from '../components/invoice/InvoicePrintDocument';
+import { downloadInvoicePDF } from '../utils/invoicePrint';
 
 /**
  * Accounts → Invoices (list). Manual invoices (MINV-…) with view/print/void.
@@ -193,7 +194,8 @@ export const InvoicesPage: React.FC = () => {
                 {!selected.isVoid && canCreate && (
                   <Button variant="outline" onClick={() => { setDetailOpen(false); navigate(`/accounts/invoices/edit/${selected.id}`); }} rightIcon={<Pencil className="w-3.5 h-3.5" />}>Edit</Button>
                 )}
-                <Button variant="primary" onClick={() => window.print()} rightIcon={<Printer className="w-3.5 h-3.5" />}>Print Invoice</Button>
+                <Button variant="outline" onClick={() => window.print()} rightIcon={<Printer className="w-3.5 h-3.5" />}>Print Invoice</Button>
+                <Button variant="primary" onClick={() => downloadInvoicePDF(selected.invoiceNo)} rightIcon={<Download className="w-3.5 h-3.5" />}>Download PDF</Button>
                 <Button variant="outline" onClick={() => setDetailOpen(false)}>Close</Button>
               </div>
             </div>
