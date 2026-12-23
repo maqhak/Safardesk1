@@ -237,6 +237,14 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
+    // Manual invoices (Accounts -> Invoices, MINV-...) — was missing, so the
+    // invoice list read was denied and showed empty on every tenant.
+    match /manualInvoices/{id} {
+      allow read: if isOwner() || hasPerm('Accounts', 'view');
+      allow create, update: if isOwner() || hasPerm('Accounts', 'create');
+      allow delete: if isOwner();
+    }
+
     // --- Exchange Rates & Settings ---
     // Fix #27: the real collection is `exchangeRates` (was mismatched).
     match /exchangeRates/{id} {
