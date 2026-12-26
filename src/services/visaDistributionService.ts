@@ -429,34 +429,44 @@ export async function createVisaDistributionBatch(params: {
       });
     });
 
-    // (b) Credit Vendor (Shirka) ledger payable = buyingTotalSAR
+    // (b) Credit Vendor (Shirka) ledger payable — ONE line PER PAX, same as
+    // the agent side (F&S, 26/12/2026: har banday ka naam alag entry mein,
+    // sab naam ek hi description mein nahi). Sum still equals buyingTotalSAR.
     // accountId MUST be the vendor's ledger account id (`ledger-vnd-<vendorId>`),
     // NOT the raw vendorId — entries only attach to accounts by exact id match.
-    const creditVendorPKR = Math.round(batch.buyingTotalSAR * buyROE * 100) / 100;
-    newLedgerEntries.push({
-      id: `le-${baseSeq + paxCount + 1}`,
-      entryNo: `LE-${baseSeq + paxCount + 1}`,
-      date: params.date,
-      accountId: vendorLedgerAccount.id,
-      entryType: 'Invoice',
-      transNo: invoiceNo,
-      particulars: `Visa Purchase Cost for VV #${invoiceNo} (${batch.totalVisas} Visas)${shirkaName ? ` — ${shirkaName}` : ''} @${buyROE}`,
-      invoiceRef: invoiceNo,
-      rate: buyROE,
-      debitSAR: 0,
-      creditSAR: batch.buyingTotalSAR,
-      debitPKR: 0,
-      creditPKR: creditVendorPKR,
-      createdBy: params.createdBy,
-      createdAt: now,
-      isVoid: false,
+    let vendorPaxCount = 0;
+    batch.groups.forEach((g) => {
+      g.visaIds.forEach((vId) => {
+        const v = visaById.get(vId);
+        const sar = g.buyingPricePerVisa;
+        vendorPaxCount += 1;
+        const seq = baseSeq + paxCount + vendorPaxCount;
+        newLedgerEntries.push({
+          id: `le-${seq}`,
+          entryNo: `LE-${seq}`,
+          date: params.date,
+          accountId: vendorLedgerAccount.id,
+          entryType: 'Invoice',
+          transNo: invoiceNo,
+          particulars: `Visa Purchase — ${v?.pilgrimName || 'Pilgrim'} | PP: ${v?.passportNumber || '—'} | ${g.groupCode}${g.groupName && g.groupName !== g.groupCode ? ` (${g.groupName})` : ''}${shirkaName ? ` — ${shirkaName}` : ''} — SAR ${sar.toLocaleString()}/visa @${buyROE}`,
+          invoiceRef: invoiceNo,
+          rate: buyROE,
+          debitSAR: 0,
+          creditSAR: sar,
+          debitPKR: 0,
+          creditPKR: Math.round(sar * buyROE * 100) / 100,
+          createdBy: params.createdBy,
+          createdAt: now,
+          isVoid: false,
+        });
+      });
     });
 
     // (c) Credit "Income — Visa Margin" system account = marginSAR
     const creditMarginPKR = Math.round((sellingTotalPKR - buyingTotalPKR) * 100) / 100;
     newLedgerEntries.push({
-      id: `le-${baseSeq + paxCount + 2}`,
-      entryNo: `LE-${baseSeq + paxCount + 2}`,
+      id: `le-${baseSeq + paxCount + vendorPaxCount + 1}`,
+      entryNo: `LE-${baseSeq + paxCount + vendorPaxCount + 1}`,
       date: params.date,
       accountId: marginAccount.id,
       entryType: 'Invoice',
@@ -764,12 +774,18 @@ export async function updateVisaInvoiceRates(
       l.lineTotalSAR, 0, sellROE
     ));
   }
-  // (b) Vendor payable (buying total) — cost side at Buying ROE
-  newLegs.push(mkLeg(
-    vendorLedgerAccount.id,
-    `Visa Purchase Cost for VV #${invoice.invoiceNo} (${newLines.length} Visas) — edited`,
-    0, buyingTotalSAR, buyROE
-  ));
+  // (b) Vendor payable — ONE line PER PAX at Buying ROE (F&S, 26/12/2026:
+  // har banday ka naam alag entry mein). Sum still equals buyingTotalSAR.
+  for (const l of newLines) {
+    const buying = groupMap.get(l.groupCode)
+      ? Math.round(groupMap.get(l.groupCode)!.buyingPricePerVisa * 100) / 100
+      : 0;
+    newLegs.push(mkLeg(
+      vendorLedgerAccount.id,
+      `Visa Purchase — ${l.pilgrimName} | PP: ${l.passportNumber} | ${l.groupCode}${l.groupName && l.groupName !== l.groupCode ? ` (${l.groupName})` : ''} — SAR ${buying.toLocaleString()}/visa (edited)`,
+      0, buying, buyROE
+    ));
+  }
   // (c) Margin (selling - buying) — PKR leg is the true PKR margin
   newLegs.push(mkLeg(
     marginAccount.id,
@@ -925,6 +941,191 @@ export async function voidVisaInvoice(
   }).catch(() => {});
 
   return updated;
+}
+
+/**
+ * Mutamer delete cascade (F&S, 26/12/2026 + standing instruction 22/12/2026):
+ * when a distributed visa/mutamer is deleted, its entries must also leave
+ * BOTH the customer (agent) ledger and the vendor ledger. Per-pax legs
+ * (particulars carry `PP: <passport>`) are hard-deleted; legacy aggregated
+ * vendor/margin legs are reduced by the deleted pax share (deleted when
+ * the VV empties). VV lines/totals and the distribution doc are updated so
+ * balances, statements and VV totals stay reconciled. Undistributed visas
+ * have no ledger legs, so this is a no-op for them.
+ */
+export async function removeDeletedVisasFromLedgers(
+  deletedVisas: Array<{ id: string; passportNumber?: string; groupCode?: string }>
+): Promise<{ ledgerEntriesRemoved: number; ledgerEntriesReduced: number; invoicesUpdated: number }> {
+  const result = { ledgerEntriesRemoved: 0, ledgerEntriesReduced: 0, invoicesUpdated: 0 };
+  const passports = deletedVisas
+    .map((v) => String(v.passportNumber || '').trim().toUpperCase())
+    .filter(Boolean);
+  if (passports.length === 0) return result;
+  const deletedIds = new Set(deletedVisas.map((v) => v.id));
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+
+  const [invoices, distributions, allEntries] = await Promise.all([
+    fetchVisaInvoices(), fetchVisaDistributions(), fetchLedgerEntries(),
+  ]);
+  const entryDeletes = new Set<string>();
+  const entryUpdates = new Map<string, LedgerEntryDoc>();
+  const invoiceUpdates = new Map<string, VisaInvoiceDoc>();
+  const invoiceDeletes = new Set<string>();
+  const distribUpdates = new Map<string, VisaDistributionDoc>();
+  const distribDeletes = new Set<string>();
+
+  const buyingPerVisa = (inv: VisaInvoiceDoc, groupCode: string): number => {
+    const distrib = distributions.find((d) => d.id === inv.distributionId);
+    const g = distrib?.groups.find(
+      (x) => x.groupCode === groupCode && (x.agentId === inv.agentId || distrib.groups.length === 1)
+    ) || distrib?.groups.find((x) => x.groupCode === groupCode);
+    if (g) return Number(g.buyingPricePerVisa) || 0;
+    const n = inv.lines?.length || 0;
+    return n > 0 ? r2((Number(inv.buyingTotalSAR) || 0) / n) : 0;
+  };
+
+  for (const inv of invoices) {
+    if ((inv as any).isVoid || !inv.lines?.length) continue;
+    // Lines belonging to deleted mutamers; prefer same groupCode when the
+    // deleted visa carries one, so a same-passport line on another VV/group
+    // is not swept up by mistake.
+    const removedLines = inv.lines.filter((l) => {
+      const pp = String(l.passportNumber || '').trim().toUpperCase();
+      return deletedVisas.some((v) =>
+        String(v.passportNumber || '').trim().toUpperCase() === pp &&
+        (!v.groupCode || !l.groupCode || v.groupCode === l.groupCode));
+    });
+    if (removedLines.length === 0) continue;
+
+    const sellROE = Number(inv.sellROE) > 0 ? Number(inv.sellROE) : Number(inv.exchangeRate) || 0;
+    const buyROE = Number(inv.buyROE) > 0 ? Number(inv.buyROE) : Number(inv.exchangeRate) || 0;
+    const sellingRemoved = r2(removedLines.reduce((s, l) => s + (Number(l.lineTotalSAR) || 0), 0));
+    const buyingRemoved = r2(removedLines.reduce((s, l) => s + buyingPerVisa(inv, l.groupCode), 0));
+    const remainingLines = inv.lines.filter((l) => !removedLines.includes(l));
+    const vvEmptied = remainingLines.length === 0;
+
+    const vvLegs = allEntries.filter(
+      (e) => !e.isVoid && e.entryType === 'Invoice' &&
+        (e.transNo === inv.invoiceNo || e.invoiceRef === inv.invoiceNo)
+    );
+    for (const leg of vvLegs) {
+      const p = leg.particulars || '';
+      const isPerPaxOfDeleted = passports.some((pp) => p.toUpperCase().includes(`PP: ${pp}`));
+      if (vvEmptied || isPerPaxOfDeleted) {
+        entryDeletes.add(leg.id);
+        continue;
+      }
+      // Legacy aggregated legs (no passport in particulars): reduce by the
+      // deleted share instead of deleting the whole VV amount.
+      if (p.startsWith('Visa Purchase Cost')) {
+        const creditSAR = r2((Number(leg.creditSAR) || 0) - buyingRemoved);
+        if (creditSAR <= 0) { entryDeletes.add(leg.id); continue; }
+        entryUpdates.set(leg.id, {
+          ...leg,
+          creditSAR,
+          creditPKR: r2(creditSAR * (Number(leg.rate) || buyROE)),
+          particulars: p.replace(/\(\d+ Visas\)/, `(${remainingLines.length} Visas)`),
+        });
+      } else if (p.startsWith('Gross Visa Margin')) {
+        const marginRemovedSAR = r2(sellingRemoved - buyingRemoved);
+        const marginRemovedPKR = r2(sellingRemoved * sellROE - buyingRemoved * buyROE);
+        entryUpdates.set(leg.id, {
+          ...leg,
+          creditSAR: r2((Number(leg.creditSAR) || 0) - marginRemovedSAR),
+          creditPKR: r2((Number(leg.creditPKR) || 0) - marginRemovedPKR),
+        });
+      }
+    }
+
+    if (vvEmptied) {
+      invoiceDeletes.add(inv.id);
+    } else {
+      const sellingTotalSAR = r2(remainingLines.reduce((s, l) => s + (Number(l.lineTotalSAR) || 0), 0));
+      const buyingTotalSAR = r2((Number(inv.buyingTotalSAR) || 0) - buyingRemoved);
+      invoiceUpdates.set(inv.id, {
+        ...inv,
+        lines: remainingLines,
+        sellingTotalSAR,
+        buyingTotalSAR,
+        marginSAR: r2(sellingTotalSAR - buyingTotalSAR),
+        sellingTotalPKR: r2(sellingTotalSAR * sellROE),
+        buyingTotalPKR: r2(buyingTotalSAR * buyROE),
+        totalsPKR: r2(sellingTotalSAR * sellROE),
+      });
+    }
+    result.invoicesUpdated += 1;
+
+    // Distribution doc: drop the deleted visa ids + their totals share.
+    const distrib = distributions.find((d) => d.id === inv.distributionId);
+    if (distrib && !distribDeletes.has(distrib.id)) {
+      const base = distribUpdates.get(distrib.id) || distrib;
+      const groups = base.groups
+        .map((g) => {
+          const visaIds = (g.visaIds || []).filter((id) => !deletedIds.has(id));
+          return { ...g, visaIds, visaCount: visaIds.length };
+        })
+        .filter((g) => g.visaIds.length > 0);
+      const totalVisas = groups.reduce((s, g) => s + g.visaIds.length, 0);
+      if (totalVisas === 0) {
+        distribDeletes.add(distrib.id);
+        distribUpdates.delete(distrib.id);
+      } else {
+        const totalSellingSAR = r2(groups.reduce(
+          (s, g) => s + g.visaIds.length * (Number(g.sellingPricePerVisa) || 0), 0));
+        const totalBuyingSAR = r2(groups.reduce(
+          (s, g) => s + g.visaIds.length * (Number(g.buyingPricePerVisa) || 0), 0));
+        distribUpdates.set(distrib.id, {
+          ...base, groups, totalVisas, totalSellingSAR, totalBuyingSAR,
+          marginSAR: r2(totalSellingSAR - totalBuyingSAR),
+        });
+      }
+    }
+  }
+
+  // Orphan per-pax legs (passport matches, no live VV line): remove too.
+  for (const e of allEntries) {
+    if (e.isVoid || e.entryType !== 'Invoice' || entryDeletes.has(e.id) || entryUpdates.has(e.id)) continue;
+    const p = (e.particulars || '').toUpperCase();
+    if ((p.startsWith('VISA —') || p.startsWith('VISA PURCHASE —')) &&
+        passports.some((pp) => p.includes(`PP: ${pp}`))) {
+      entryDeletes.add(e.id);
+    }
+  }
+
+  result.ledgerEntriesRemoved = entryDeletes.size;
+  result.ledgerEntriesReduced = entryUpdates.size;
+  if (entryDeletes.size === 0 && entryUpdates.size === 0 &&
+      invoiceUpdates.size === 0 && invoiceDeletes.size === 0) return result;
+
+  // Local caches first (same keys the fetchers sync from Firestore).
+  const nextEntries = allEntries
+    .filter((e) => !entryDeletes.has(e.id))
+    .map((e) => entryUpdates.get(e.id) || e);
+  try { localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(nextEntries)); } catch { /* ignore */ }
+  const nextInvoices = invoices
+    .filter((i) => !invoiceDeletes.has(i.id))
+    .map((i) => invoiceUpdates.get(i.id) || i);
+  try { localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(nextInvoices)); } catch { /* ignore */ }
+  const nextDistribs = distributions
+    .filter((d) => !distribDeletes.has(d.id))
+    .map((d) => distribUpdates.get(d.id) || d);
+  try { localStorage.setItem(LOCAL_STORAGE_DISTRIB_KEY, JSON.stringify(nextDistribs)); } catch { /* ignore */ }
+  bust('ledger:entries:all'); bustPrefix('ledger:entries:'); bustPrefix('visa_invoices');
+
+  if (!isConfigPlaceholder) {
+    await Promise.all([
+      ...Array.from(entryDeletes).map((id) => deleteDoc(doc(db, ENTRIES_COLLECTION, id))),
+      ...Array.from(entryUpdates.values()).map((e) =>
+        setDoc(doc(db, ENTRIES_COLLECTION, e.id), stripUndefinedDeep(e), { merge: true })),
+      ...Array.from(invoiceDeletes).map((id) => deleteDoc(doc(db, INVOICES_COLLECTION, id))),
+      ...Array.from(invoiceUpdates.values()).map((i) =>
+        setDoc(doc(db, INVOICES_COLLECTION, i.id), stripUndefinedDeep(i), { merge: true })),
+      ...Array.from(distribDeletes).map((id) => deleteDoc(doc(db, DISTRIB_COLLECTION, id))),
+      ...Array.from(distribUpdates.values()).map((d) =>
+        setDoc(doc(db, DISTRIB_COLLECTION, d.id), stripUndefinedDeep(d), { merge: true })),
+    ]);
+  }
+  return result;
 }
 
 /**

@@ -233,9 +233,24 @@ export async function saveVisaImportBatch(batch: VisaImportBatchDoc): Promise<vo
   }
 }
 
-/** Delete undistributed visas by their IDs (e.g. leftover stock after distribution). */
+/**
+ * Delete visas by their IDs (leftover undistributed stock, or a distributed
+ * mutamer). Deleting a DISTRIBUTED mutamer also removes its agent (customer)
+ * and vendor ledger entries and updates the VV/distribution totals
+ * (F&S, 26/12/2026) — the cascade runs first so a failure there aborts the
+ * delete instead of leaving orphan ledger entries behind.
+ */
 export async function deleteVisasBatch(visaIds: string[]): Promise<void> {
   if (visaIds.length === 0) return;
+  const allVisas = await fetchVisas();
+  const deletedVisas = allVisas.filter((v) => visaIds.includes(v.id));
+  const distributed = deletedVisas.filter(
+    (v) => v.status === 'Distributed' || (v as any).distributionId || v.agentId
+  );
+  if (distributed.length > 0) {
+    const { removeDeletedVisasFromLedgers } = await import('./visaDistributionService');
+    await removeDeletedVisasFromLedgers(distributed);
+  }
   bust('visas:all'); // fresh read after write
 
   // Update localStorage
