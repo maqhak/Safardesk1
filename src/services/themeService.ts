@@ -127,7 +127,7 @@ export async function fetchTheme(): Promise<ThemeConfig> {
       const snap = await getDoc(doc(db, SETTINGS_COLLECTION, THEME_DOC));
       if (snap.exists()) {
         const data = { ...DEFAULT_THEME, ...(snap.data() as Partial<ThemeConfig>) };
-        localStorage.setItem(LOCAL_STORAGE_THEME_KEY, JSON.stringify(data));
+        try { localStorage.setItem(LOCAL_STORAGE_THEME_KEY, JSON.stringify(data)); } catch { /* quota: Firestore is source of truth */ }
         return data;
       }
     }
@@ -163,6 +163,6 @@ export async function saveTheme(actorUid: string, theme: Partial<ThemeConfig>): 
     throw new Error('Failed to save theme. Check Firestore rules and Owner role.');
   }
 
-  localStorage.setItem(LOCAL_STORAGE_THEME_KEY, JSON.stringify(payload));
+  try { localStorage.setItem(LOCAL_STORAGE_THEME_KEY, JSON.stringify(payload)); } catch { /* quota: Firestore is source of truth */ }
   return payload;
 }

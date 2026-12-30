@@ -54,7 +54,7 @@ export async function loadExchangeRates(): Promise<void> {
       const data = snap.data() as { rates?: Record<string, number> };
       if (data.rates) {
         cachedRates = { ...DEFAULT_RATES, ...data.rates };
-        localStorage.setItem(LOCAL_STORAGE_RATES_KEY, JSON.stringify(cachedRates));
+        try { localStorage.setItem(LOCAL_STORAGE_RATES_KEY, JSON.stringify(cachedRates)); } catch { /* quota: Firestore is source of truth */ }
         return;
       }
     }
@@ -97,7 +97,7 @@ export async function updateExchangeRate(
   const rates = fetchExchangeRates();
   rates[pair] = newRate;
   cachedRates = { ...rates };
-  localStorage.setItem(LOCAL_STORAGE_RATES_KEY, JSON.stringify(rates));
+  try { localStorage.setItem(LOCAL_STORAGE_RATES_KEY, JSON.stringify(rates)); } catch { /* quota: Firestore is source of truth */ }
 
   // Persist to Firestore so all devices/users share the same rate
   try {

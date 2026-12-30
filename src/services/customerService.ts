@@ -141,7 +141,7 @@ export async function createCustomer(
   }
 
   const updatedList = [newCustomer, ...existing];
-  localStorage.setItem(LOCAL_STORAGE_CUSTOMERS_KEY, JSON.stringify(updatedList));
+  try { localStorage.setItem(LOCAL_STORAGE_CUSTOMERS_KEY, JSON.stringify(updatedList)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'CREATE_CUSTOMER',
@@ -183,7 +183,7 @@ export async function updateCustomer(
   }
 
   existing[index] = updated;
-  localStorage.setItem(LOCAL_STORAGE_CUSTOMERS_KEY, JSON.stringify(existing));
+  try { localStorage.setItem(LOCAL_STORAGE_CUSTOMERS_KEY, JSON.stringify(existing)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'UPDATE_CUSTOMER',
@@ -223,7 +223,7 @@ export async function mergeCustomers(
   }
 
   const filtered = existing.filter((c) => c.id !== duplicateId);
-  localStorage.setItem(LOCAL_STORAGE_CUSTOMERS_KEY, JSON.stringify(filtered));
+  try { localStorage.setItem(LOCAL_STORAGE_CUSTOMERS_KEY, JSON.stringify(filtered)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'MERGE_CUSTOMERS',
@@ -305,7 +305,7 @@ export async function deleteCustomer(actor: UserProfile, customerId: string): Pr
   }
 
   const filtered = existing.filter((c) => c.id !== customerId);
-  localStorage.setItem(LOCAL_STORAGE_CUSTOMERS_KEY, JSON.stringify(filtered));
+  try { localStorage.setItem(LOCAL_STORAGE_CUSTOMERS_KEY, JSON.stringify(filtered)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'DELETE_CUSTOMER',

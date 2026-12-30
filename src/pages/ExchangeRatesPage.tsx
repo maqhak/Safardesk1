@@ -149,7 +149,7 @@ export const ExchangeRatesPage: React.FC = () => {
                 ? { ...r, pair: pair.toUpperCase(), rate: numRate, effectiveDate }
                 : r
             );
-            localStorage.setItem('safardesk_exchange_rates', JSON.stringify(list));
+            try { localStorage.setItem('safardesk_exchange_rates', JSON.stringify(list)); } catch { /* quota: Firestore is source of truth */ }
           }
         } catch { /* best-effort */ }
         success(`Exchange rate for ${pair} updated to ${numRate} effective ${effectiveDate}.`);
@@ -283,7 +283,7 @@ export const ExchangeRatesPage: React.FC = () => {
         const stored = localStorage.getItem('safardesk_exchange_rates');
         if (stored) {
           const list = JSON.parse(stored).filter((r: any) => r?.id !== rateToDelete.id);
-          localStorage.setItem('safardesk_exchange_rates', JSON.stringify(list));
+          try { localStorage.setItem('safardesk_exchange_rates', JSON.stringify(list)); } catch { /* quota: Firestore is source of truth */ }
         }
       } catch { /* best-effort */ }
 

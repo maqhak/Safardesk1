@@ -300,7 +300,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             displayName: matched.name,
             emailVerified: true,
           } as FirebaseUser);
-          localStorage.setItem('safardesk_demo_role', matched.role);
+          try { localStorage.setItem('safardesk_demo_role', matched.role); } catch { /* quota: Firestore is source of truth */ }
 
           // Audit log the login
           await logAuditEvent({
@@ -378,7 +378,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isAnonymous: false,
     } as FirebaseUser);
 
-    localStorage.setItem('safardesk_demo_role', target.role);
+    try { localStorage.setItem('safardesk_demo_role', target.role); } catch { /* quota: Firestore is source of truth */ }
 
     await logAuditEvent({
       action: 'USER_LOGIN',
@@ -406,7 +406,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         displayName: target.name,
         emailVerified: true,
       } as FirebaseUser);
-      localStorage.setItem('safardesk_demo_role', newRole);
+      try { localStorage.setItem('safardesk_demo_role', newRole); } catch { /* quota: Firestore is source of truth */ }
     }
   };
 

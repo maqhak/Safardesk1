@@ -110,7 +110,7 @@ export async function createExchangeRate(
   }
 
   const updatedList = [newRate, ...existing];
-  localStorage.setItem(LOCAL_STORAGE_RATES_KEY, JSON.stringify(updatedList));
+  try { localStorage.setItem(LOCAL_STORAGE_RATES_KEY, JSON.stringify(updatedList)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'CREATE_EXCHANGE_RATE',

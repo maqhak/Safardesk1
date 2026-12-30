@@ -468,7 +468,7 @@ export async function createJournalVoucher(params: {
   });
 
   const updatedEntries = [...newLedgerEntries, ...currentEntries];
-  localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(updatedEntries));
+  try { localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(updatedEntries)); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {
@@ -479,7 +479,7 @@ export async function createJournalVoucher(params: {
       // entries posted by other flows (payments, etc.) — never trust the pre-write snapshot.
       bust('ledger:entries:all'); bustPrefix('ledger:entries:');
       const fresh = await fetchLedgerEntries();
-      localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(fresh));
+      try { localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(fresh)); } catch { /* quota: Firestore is source of truth */ }
     } catch (e) {
       console.warn('Could not sync JV ledger entries to Firestore:', e);
     }
@@ -517,7 +517,7 @@ export async function createJournalVoucher(params: {
 
   const currentJVs = await fetchJournalVouchers();
   const updatedJVs = [newJV, ...currentJVs];
-  localStorage.setItem(LOCAL_STORAGE_JV_KEY, JSON.stringify(updatedJVs));
+  try { localStorage.setItem(LOCAL_STORAGE_JV_KEY, JSON.stringify(updatedJVs)); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {
@@ -578,7 +578,7 @@ export async function voidJournalVoucher(
   };
 
   currentJVs[index] = updatedJV;
-  localStorage.setItem(LOCAL_STORAGE_JV_KEY, JSON.stringify(currentJVs));
+  try { localStorage.setItem(LOCAL_STORAGE_JV_KEY, JSON.stringify(currentJVs)); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {

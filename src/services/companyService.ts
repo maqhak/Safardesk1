@@ -65,12 +65,12 @@ export async function fetchCompanyProfile(): Promise<CompanyProfile> {
       const snap = await getDoc(doc(db, SETTINGS_COLLECTION, COMPANY_DOC));
       if (snap.exists()) {
         const data = snap.data() as CompanyProfile;
-        localStorage.setItem(LOCAL_STORAGE_COMPANY_KEY, JSON.stringify(data));
+        try { localStorage.setItem(LOCAL_STORAGE_COMPANY_KEY, JSON.stringify(data)); } catch { /* quota: Firestore is source of truth */ }
         return data;
       } else {
         // Bootstrap document on first load
         await setDoc(doc(db, SETTINGS_COLLECTION, COMPANY_DOC), stripUndefinedDeep(DEFAULT_COMPANY_PROFILE));
-        localStorage.setItem(LOCAL_STORAGE_COMPANY_KEY, JSON.stringify(DEFAULT_COMPANY_PROFILE));
+        try { localStorage.setItem(LOCAL_STORAGE_COMPANY_KEY, JSON.stringify(DEFAULT_COMPANY_PROFILE)); } catch { /* quota: Firestore is source of truth */ }
         return DEFAULT_COMPANY_PROFILE;
       }
     }
@@ -88,7 +88,7 @@ export async function fetchCompanyProfile(): Promise<CompanyProfile> {
     }
   }
 
-  localStorage.setItem(LOCAL_STORAGE_COMPANY_KEY, JSON.stringify(DEFAULT_COMPANY_PROFILE));
+  try { localStorage.setItem(LOCAL_STORAGE_COMPANY_KEY, JSON.stringify(DEFAULT_COMPANY_PROFILE)); } catch { /* quota: Firestore is source of truth */ }
   return DEFAULT_COMPANY_PROFILE;
 }
 
@@ -126,7 +126,7 @@ export async function saveCompanyProfile(
     );
   }
 
-  localStorage.setItem(LOCAL_STORAGE_COMPANY_KEY, JSON.stringify(updatedProfile));
+  try { localStorage.setItem(LOCAL_STORAGE_COMPANY_KEY, JSON.stringify(updatedProfile)); } catch { /* quota: Firestore is source of truth */ }
 
   // Write audit log
   await logAuditEvent({
@@ -273,7 +273,7 @@ export async function nextNumber(type: NumberSequenceType): Promise<string> {
 
   counters[type] = (counters[type] || DEFAULT_COUNTERS[type]) + 1;
   counters.lastUpdated = new Date().toISOString();
-  localStorage.setItem(LOCAL_STORAGE_COUNTERS_KEY, JSON.stringify(counters));
+  try { localStorage.setItem(LOCAL_STORAGE_COUNTERS_KEY, JSON.stringify(counters)); } catch { /* quota: Firestore is source of truth */ }
 
   return `${prefix}${String(counters[type]).padStart(6, '0')}`;
 }

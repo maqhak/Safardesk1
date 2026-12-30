@@ -198,7 +198,7 @@ export function saveCustomFirebaseConfig(jsonText: string): FirebaseConfig {
   if (!cfg?.apiKey || !cfg?.authDomain || !cfg?.projectId) {
     throw new Error('The config must include apiKey, authDomain and projectId.');
   }
-  localStorage.setItem(CUSTOM_FIREBASE_CONFIG_KEY, JSON.stringify(cfg));
+  try { localStorage.setItem(CUSTOM_FIREBASE_CONFIG_KEY, JSON.stringify(cfg)); } catch { /* quota: Firestore is source of truth */ }
   return cfg;
 }
 

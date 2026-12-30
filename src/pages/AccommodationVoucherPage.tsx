@@ -307,7 +307,7 @@ export const AccommodationVoucherPage: React.FC = () => {
           const raw = localStorage.getItem(VOUCHERS_LOCAL_KEY);
           if (raw) {
             const list = JSON.parse(raw) as VoucherDoc[];
-            localStorage.setItem(VOUCHERS_LOCAL_KEY, JSON.stringify(list.map((x) => (x.id === editingVoucher.id ? updated : x))));
+            try { localStorage.setItem(VOUCHERS_LOCAL_KEY, JSON.stringify(list.map((x) => (x.id === editingVoucher.id ? updated : x)))); } catch { /* quota: Firestore is source of truth */ }
           }
         } catch { /* local mirror best-effort */ }
         showSuccess(`Accommodation voucher ${editingVoucher.voucherNo} updated.`);

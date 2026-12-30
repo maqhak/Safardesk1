@@ -92,7 +92,7 @@ export async function connectGoogleDrive(currentUser?: { name?: string; email?: 
     updatedAt: new Date().toISOString(),
   };
 
-  localStorage.setItem(LOCAL_STORAGE_INTEGRATION_KEY, JSON.stringify(integrationDoc));
+  try { localStorage.setItem(LOCAL_STORAGE_INTEGRATION_KEY, JSON.stringify(integrationDoc)); } catch { /* quota: Firestore is source of truth */ }
 
   try {
     if (!isConfigPlaceholder) {
@@ -146,7 +146,7 @@ async function touchDriveAuthAt(): Promise<void> {
       const doc = JSON.parse(stored);
       doc.lastAuthAt = at;
       doc.updatedAt = at;
-      localStorage.setItem(LOCAL_STORAGE_INTEGRATION_KEY, JSON.stringify(doc));
+      try { localStorage.setItem(LOCAL_STORAGE_INTEGRATION_KEY, JSON.stringify(doc)); } catch { /* quota: Firestore is source of truth */ }
     }
   } catch { /* non-fatal */ }
   try {
@@ -240,7 +240,7 @@ export async function disconnectGoogleDrive(): Promise<void> {
     ...DEFAULT_INTEGRATION,
     updatedAt: new Date().toISOString(),
   };
-  localStorage.setItem(LOCAL_STORAGE_INTEGRATION_KEY, JSON.stringify(disconnected));
+  try { localStorage.setItem(LOCAL_STORAGE_INTEGRATION_KEY, JSON.stringify(disconnected)); } catch { /* quota: Firestore is source of truth */ }
 
   try {
     if (!isConfigPlaceholder) {
@@ -450,7 +450,7 @@ export async function saveGeminiApiKey(apiKey: string): Promise<void> {
   if (!key) throw new Error('Please paste a valid Gemini API key.');
   const integration = await getDriveIntegration();
   const updated: DriveIntegrationDoc = { ...integration, geminiApiKey: key, updatedAt: new Date().toISOString() };
-  localStorage.setItem(LOCAL_STORAGE_INTEGRATION_KEY, JSON.stringify(updated));
+  try { localStorage.setItem(LOCAL_STORAGE_INTEGRATION_KEY, JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
   try {
     if (!isConfigPlaceholder) {
       await setDoc(doc(db, INTEGRATIONS_DOC_PATH), stripUndefinedDeep(updated));
@@ -463,7 +463,7 @@ export async function saveGeminiApiKey(apiKey: string): Promise<void> {
 export async function clearGeminiApiKey(): Promise<void> {
   const integration = await getDriveIntegration();
   const updated: DriveIntegrationDoc = { ...integration, geminiApiKey: null, updatedAt: new Date().toISOString() };
-  localStorage.setItem(LOCAL_STORAGE_INTEGRATION_KEY, JSON.stringify(updated));
+  try { localStorage.setItem(LOCAL_STORAGE_INTEGRATION_KEY, JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
   try {
     if (!isConfigPlaceholder) {
       await setDoc(doc(db, INTEGRATIONS_DOC_PATH), stripUndefinedDeep(updated));

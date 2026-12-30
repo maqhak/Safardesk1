@@ -35,7 +35,7 @@ export async function fetchTenantBranding(): Promise<TenantBranding | null> {
       const snap = await getDoc(doc(db, SETTINGS_COLLECTION, TENANT_DOC));
       if (snap.exists()) {
         const data = snap.data() as TenantBranding;
-        localStorage.setItem(LOCAL_STORAGE_TENANT_KEY, JSON.stringify(data));
+        try { localStorage.setItem(LOCAL_STORAGE_TENANT_KEY, JSON.stringify(data)); } catch { /* quota: Firestore is source of truth */ }
         return data;
       }
       return null;
@@ -81,7 +81,7 @@ export async function saveTenantBranding(
     );
   }
 
-  localStorage.setItem(LOCAL_STORAGE_TENANT_KEY, JSON.stringify(payload));
+  try { localStorage.setItem(LOCAL_STORAGE_TENANT_KEY, JSON.stringify(payload)); } catch { /* quota: Firestore is source of truth */ }
 
   // Apply to running app immediately
   const { applyTenantBranding } = await import('../config');

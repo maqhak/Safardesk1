@@ -39,7 +39,7 @@ function stripReceiptDataForStorage<T>(item: T): T {
 
 function savePaymentsToStorage(payments: PaymentDoc[]) {
   try {
-    localStorage.setItem(LOCAL_STORAGE_PAYMENTS_KEY, JSON.stringify(payments.map(stripReceiptDataForStorage)));
+    try { localStorage.setItem(LOCAL_STORAGE_PAYMENTS_KEY, JSON.stringify(payments.map(stripReceiptDataForStorage))); } catch { /* quota: Firestore is source of truth */ }
   } catch {
     /* storage full/blocked — Firestore is source of truth */
   }
@@ -318,7 +318,7 @@ export async function saveBank(bank: BankDoc): Promise<BankDoc> {
   } catch (err) {
     console.warn('Could not save bank to Firestore:', err);
   }
-  localStorage.setItem(LOCAL_STORAGE_BANKS_KEY, JSON.stringify(next));
+  try { localStorage.setItem(LOCAL_STORAGE_BANKS_KEY, JSON.stringify(next)); } catch { /* quota: Firestore is source of truth */ }
   return bank;
 }
 
@@ -629,7 +629,7 @@ export async function createPayment(params: {
           balanceSAR: newBal,
           status: newStatus,
         };
-        localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(invoices));
+        try { localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(invoices)); } catch { /* quota: Firestore is source of truth */ }
         if (!isConfigPlaceholder) {
           await setDoc(doc(db, INVOICES_COLLECTION, inv.invoiceNo), stripUndefinedDeep(invoices[invIndex]));
         }
@@ -856,7 +856,7 @@ export async function voidPayment(
           balanceSAR: newBal,
           status: newStatus,
         };
-        localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(invoices));
+        try { localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(invoices)); } catch { /* quota: Firestore is source of truth */ }
       }
     } catch (e) {
       console.warn('Could not restore invoice balance:', e);

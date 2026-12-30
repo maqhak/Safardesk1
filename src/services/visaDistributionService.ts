@@ -512,10 +512,10 @@ export async function createVisaDistributionBatch(params: {
   const allInvoices = [...createdInvoices, ...existingInvoices];
   const allEntries = [...newLedgerEntries, ...currentEntries];
 
-  localStorage.setItem(LOCAL_STORAGE_DISTRIB_KEY, JSON.stringify(allDistribs));
-  localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(allInvoices));
-  localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(updatedVisas));
-  localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(allEntries));
+  try { localStorage.setItem(LOCAL_STORAGE_DISTRIB_KEY, JSON.stringify(allDistribs)); } catch { /* quota: Firestore is source of truth */ }
+  try { localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(allInvoices)); } catch { /* quota: Firestore is source of truth */ }
+  try { localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(updatedVisas)); } catch { /* quota: Firestore is source of truth */ }
+  try { localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(allEntries)); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {
@@ -1246,7 +1246,7 @@ export async function markCommissionPaid(
   inv.commission.paidAt = now;
 
   invoices[invIndex] = inv;
-  localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(invoices));
+  try { localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(invoices)); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {
@@ -1294,7 +1294,7 @@ export async function backfillInvoiceShirkaIds(): Promise<number> {
   // Refresh localStorage cache
   if (updated > 0 && !isConfigPlaceholder) {
     const fresh = await fetchVisaInvoices();
-    localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(fresh));
+    try { localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(fresh)); } catch { /* quota: Firestore is source of truth */ }
   }
   return updated;
 }
@@ -1411,7 +1411,7 @@ export async function repairFailedDistributions(ids: string[]): Promise<{
   };
 
   const updatedLocalVisas = localVisas.map(resetVisa);
-  localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(updatedLocalVisas));
+  try { localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(updatedLocalVisas)); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {
@@ -1434,9 +1434,9 @@ export async function repairFailedDistributions(ids: string[]): Promise<{
   const remainingDistribs = localDistribs.filter((d: any) => !idSet.has(d?.id));
   const remainingInvoices = localInvoices.filter((inv: any) => !idSet.has(inv?.distributionId));
   const remainingEntries = localEntries.filter((e: any) => !(e?.invoiceRef && failedInvoiceNos.has(e.invoiceRef)));
-  localStorage.setItem(LOCAL_STORAGE_DISTRIB_KEY, JSON.stringify(remainingDistribs));
-  localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(remainingInvoices));
-  localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(remainingEntries));
+  try { localStorage.setItem(LOCAL_STORAGE_DISTRIB_KEY, JSON.stringify(remainingDistribs)); } catch { /* quota: Firestore is source of truth */ }
+  try { localStorage.setItem(LOCAL_STORAGE_INVOICES_KEY, JSON.stringify(remainingInvoices)); } catch { /* quota: Firestore is source of truth */ }
+  try { localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(remainingEntries)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'REPAIR_FAILED_DISTRIBUTIONS',

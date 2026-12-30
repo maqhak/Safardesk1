@@ -24,7 +24,7 @@ function readStored(): boolean {
 function writeStored(value: boolean) {
   cached = value;
   try {
-    localStorage.setItem(STORAGE_KEY, value ? '1' : '0');
+    try { localStorage.setItem(STORAGE_KEY, value ? '1' : '0'); } catch { /* quota: Firestore is source of truth */ }
   } catch {
     /* storage unavailable — keep in-memory only */
   }

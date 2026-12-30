@@ -240,7 +240,7 @@ export async function createTicket(
 
   const existing = await fetchTickets();
   const merged = [newTicket, ...existing.filter((tk) => tk.id !== ticketId)];
-  localStorage.setItem(LOCAL_STORAGE_TICKETS_KEY, JSON.stringify(merged));
+  try { localStorage.setItem(LOCAL_STORAGE_TICKETS_KEY, JSON.stringify(merged)); } catch { /* quota: Firestore is source of truth */ }
 
   await postTicketSaleToLedger(actor, newTicket);
 
@@ -300,7 +300,7 @@ export async function refundTicket(
   };
 
   tickets[index] = updated;
-  localStorage.setItem(LOCAL_STORAGE_TICKETS_KEY, JSON.stringify(tickets));
+  try { localStorage.setItem(LOCAL_STORAGE_TICKETS_KEY, JSON.stringify(tickets)); } catch { /* quota: Firestore is source of truth */ }
 
   await postTicketRefundReversal(actor, updated, details.reason);
 
@@ -401,7 +401,7 @@ export async function updateTicket(
   }
 
   tickets[index] = updated;
-  localStorage.setItem(LOCAL_STORAGE_TICKETS_KEY, JSON.stringify(tickets));
+  try { localStorage.setItem(LOCAL_STORAGE_TICKETS_KEY, JSON.stringify(tickets)); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {
@@ -473,7 +473,7 @@ export async function deleteTicket(actor: UserProfile, ticketId: string): Promis
   }
 
   const updated = existing.filter((item) => item.id !== ticketId);
-  localStorage.setItem(LOCAL_STORAGE_TICKETS_KEY, JSON.stringify(updated));
+  try { localStorage.setItem(LOCAL_STORAGE_TICKETS_KEY, JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {

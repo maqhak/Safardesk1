@@ -37,7 +37,7 @@ function stripReceiptDataForStorage<T>(entry: T): T {
 
 function saveEntriesToStorage(entries: LedgerEntryDoc[]) {
   try {
-    localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(entries.map(stripReceiptDataForStorage)));
+    try { localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(entries.map(stripReceiptDataForStorage))); } catch { /* quota: Firestore is source of truth */ }
   } catch {
     /* storage full/blocked — Firestore is source of truth */
   }
@@ -734,7 +734,7 @@ async function fetchLedgerEntriesRaw(accountId?: string): Promise<LedgerEntryDoc
   // (This removes entries deleted from Firestore, fixing stale cache issues.)
   if (!firestoreFailed) {
     try {
-      localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(firestoreEntries.map(stripReceiptDataForStorage)));
+      try { localStorage.setItem(LOCAL_STORAGE_ENTRIES_KEY, JSON.stringify(firestoreEntries.map(stripReceiptDataForStorage))); } catch { /* quota: Firestore is source of truth */ }
     } catch { /* storage full/blocked */ }
     if (accountId) return firestoreEntries.filter((e) => e.accountId === accountId);
     return firestoreEntries;

@@ -283,7 +283,7 @@ export const TransportInvoicePage: React.FC = () => {
         const raw = localStorage.getItem(TRANSPORT_INVOICE_LOCAL_KEY);
         if (raw) {
           const list = JSON.parse(raw) as TransportInvoiceDoc[];
-          localStorage.setItem(TRANSPORT_INVOICE_LOCAL_KEY, JSON.stringify(list.map((x) => (x.id === editingInvoice.id ? updated : x))));
+          try { localStorage.setItem(TRANSPORT_INVOICE_LOCAL_KEY, JSON.stringify(list.map((x) => (x.id === editingInvoice.id ? updated : x)))); } catch { /* quota: Firestore is source of truth */ }
         }
       } catch { /* local mirror best-effort */ }
       setInvoices((list) => list.map((x) => (x.id === updated.id ? updated : x)));

@@ -276,7 +276,7 @@ export async function createVoucher(
   }
 
   const existing = await fetchVouchers();
-  localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify([newVoucher, ...existing]));
+  try { localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify([newVoucher, ...existing])); } catch { /* quota: Firestore is source of truth */ }
 
   // Post charges to ledger if confirmed
   if (newVoucher.status === 'Approved') {
@@ -428,7 +428,7 @@ export async function approveVoucher(actor: UserProfile, voucherId: string): Pro
   } catch (err) {
     console.warn('Firestore write failed for voucher approval:', err);
   }
-  localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(vouchers));
+  try { localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(vouchers)); } catch { /* quota: Firestore is source of truth */ }
 
   // Post charges to ledger now that the voucher is confirmed
   await postVoucherToLedger(actor, updated);
@@ -477,7 +477,7 @@ export async function disapproveVoucher(actor: UserProfile, voucherId: string, n
   } catch (err) {
     console.warn('Firestore write failed for voucher disapproval:', err);
   }
-  localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(vouchers));
+  try { localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(vouchers)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'VOUCHER_DISAPPROVED',
@@ -574,7 +574,7 @@ export async function cancelVoucher(actor: UserProfile, voucherId: string): Prom
   }
 
   vouchers[index] = updated;
-  localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(vouchers));
+  try { localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(vouchers)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'CANCEL_VOUCHER',
@@ -616,7 +616,7 @@ export async function deleteVoucher(actor: UserProfile, voucherId: string): Prom
   }
 
   const remaining = vouchers.filter((v) => v.id !== voucherId);
-  localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(remaining));
+  try { localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(remaining)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'DELETE_VOUCHER',
@@ -652,7 +652,7 @@ export async function markCommissionPaid(actor: UserProfile, voucherId: string):
   }
 
   vouchers[index] = voucher;
-  localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(vouchers));
+  try { localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(vouchers)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'MARK_COMMISSION_PAID',
@@ -696,7 +696,7 @@ export async function fetchEditRequests(): Promise<VoucherEditRequest[]> {
 }
 
 async function persistEditRequests(list: VoucherEditRequest[]): Promise<void> {
-  localStorage.setItem(LOCAL_STORAGE_EDIT_REQUESTS_KEY, JSON.stringify(list));
+  try { localStorage.setItem(LOCAL_STORAGE_EDIT_REQUESTS_KEY, JSON.stringify(list)); } catch { /* quota: Firestore is source of truth */ }
 }
 
 export async function requestVoucherEdit(
@@ -853,7 +853,7 @@ async function applyEditPayload(
   const vouchers = await fetchVouchers();
   const index = vouchers.findIndex((v) => v.id === voucher.id);
   if (index !== -1) vouchers[index] = updated;
-  localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(vouchers));
+  try { localStorage.setItem(LOCAL_STORAGE_VOUCHERS_KEY, JSON.stringify(vouchers)); } catch { /* quota: Firestore is source of truth */ }
   try {
     if (!isConfigPlaceholder) {
       await setDoc(doc(db, VOUCHERS_COLLECTION, voucher.id), stripUndefinedDeep(updated) as any);

@@ -124,7 +124,7 @@ export async function logAuditEvent(entry: Omit<AuditLogEntry, 'timestamp'>): Pr
   // Also log locally for dev inspection
   const existingLogs = JSON.parse(localStorage.getItem('safardesk_audit_log') || '[]');
   existingLogs.unshift(auditData);
-  localStorage.setItem('safardesk_audit_log', JSON.stringify(existingLogs.slice(0, 100)));
+  try { localStorage.setItem('safardesk_audit_log', JSON.stringify(existingLogs.slice(0, 100))); } catch { /* quota: Firestore is source of truth */ }
 }
 
 /**
@@ -166,7 +166,7 @@ export async function fetchAllUsers(): Promise<UserDoc[]> {
  * Save updated list of users to local cache
  */
 function cacheUsersLocally(users: UserDoc[]) {
-  localStorage.setItem(LOCAL_STORAGE_USERS_KEY, JSON.stringify(users));
+  try { localStorage.setItem(LOCAL_STORAGE_USERS_KEY, JSON.stringify(users)); } catch { /* quota: Firestore is source of truth */ }
 }
 
 /**

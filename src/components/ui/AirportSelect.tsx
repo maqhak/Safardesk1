@@ -72,7 +72,7 @@ export const AirportSelect: React.FC<AirportSelectProps> = ({
     // Update recent
     const updated = [airport, ...recent.filter((a) => a.iata !== airport.iata)].slice(0, 5);
     setRecent(updated);
-    localStorage.setItem(RECENT_AIRPORTS_KEY, JSON.stringify(updated));
+    try { localStorage.setItem(RECENT_AIRPORTS_KEY, JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
   };
 
   const filtered = airports.filter((a) => {

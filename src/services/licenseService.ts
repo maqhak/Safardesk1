@@ -49,8 +49,8 @@ export async function fetchTenantLicense(): Promise<LicenseDoc> {
 
     if (snap.exists()) {
       const data = snap.data() as LicenseDoc;
-      localStorage.setItem(LICENSE_CACHE_KEY, JSON.stringify(data));
-      localStorage.setItem(LICENSE_CACHE_TIME_KEY, String(now));
+      try { localStorage.setItem(LICENSE_CACHE_KEY, JSON.stringify(data)); } catch { /* quota: Firestore is source of truth */ }
+      try { localStorage.setItem(LICENSE_CACHE_TIME_KEY, String(now)); } catch { /* quota: Firestore is source of truth */ }
       return data;
     } else {
       // If doc not found, fail-open to default active license or cached

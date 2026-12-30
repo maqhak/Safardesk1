@@ -76,7 +76,7 @@ export async function submitVisaRequest(
     console.warn('Could not sync visa request to Firestore:', err);
   }
   const existing = await fetchVisaRequests();
-  localStorage.setItem(LOCAL_STORAGE_VISA_REQUESTS_KEY, JSON.stringify([req, ...existing.filter((r) => r.id !== req.id)]));
+  try { localStorage.setItem(LOCAL_STORAGE_VISA_REQUESTS_KEY, JSON.stringify([req, ...existing.filter((r) => r.id !== req.id)])); } catch { /* quota: Firestore is source of truth */ }
   await logAuditEvent({
     action: 'SUBMIT_VISA_REQUEST',
     userId: actor.uid,
@@ -176,7 +176,7 @@ async function fetchVisasRaw(): Promise<VisaDoc[]> {
   // (This removes docs deleted from Firestore, fixing stale cache issues.)
   if (!firestoreFailed) {
     try {
-      localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(firestoreVisas));
+      try { localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(firestoreVisas)); } catch { /* quota: Firestore is source of truth */ }
     } catch { /* storage full/blocked */ }
     return firestoreVisas;
   }
@@ -202,7 +202,7 @@ export async function saveVisasBatch(newVisas: VisaDoc[]): Promise<void> {
   bust('visas:all'); // fresh read after write
   const existing = await fetchVisas();
   const combined = [...newVisas, ...existing];
-  localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(combined));
+  try { localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(combined)); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {
@@ -222,7 +222,7 @@ export async function saveVisasBatch(newVisas: VisaDoc[]): Promise<void> {
 export async function saveVisaImportBatch(batch: VisaImportBatchDoc): Promise<void> {
   const stored = localStorage.getItem(LOCAL_STORAGE_VISA_IMPORTS_KEY);
   const existing: VisaImportBatchDoc[] = stored ? JSON.parse(stored) : [];
-  localStorage.setItem(LOCAL_STORAGE_VISA_IMPORTS_KEY, JSON.stringify([batch, ...existing]));
+  try { localStorage.setItem(LOCAL_STORAGE_VISA_IMPORTS_KEY, JSON.stringify([batch, ...existing])); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {
@@ -259,7 +259,7 @@ export async function deleteVisasBatch(visaIds: string[]): Promise<void> {
     try {
       const existing: VisaDoc[] = JSON.parse(stored);
       const remaining = existing.filter((v) => !visaIds.includes(v.id));
-      localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(remaining));
+      try { localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(remaining)); } catch { /* quota: Firestore is source of truth */ }
     } catch {
       // fallback
     }
@@ -295,7 +295,7 @@ export async function updateVisa(
   } as VisaDoc;
 
   const next = visas.map((v) => (v.id === visaId ? updated : v));
-  localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(next));
+  try { localStorage.setItem(LOCAL_STORAGE_VISAS_KEY, JSON.stringify(next)); } catch { /* quota: Firestore is source of truth */ }
 
   if (!isConfigPlaceholder) {
     try {

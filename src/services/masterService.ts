@@ -269,7 +269,7 @@ export async function createVendor(
   }
 
   const vendors = await fetchVendors();
-  localStorage.setItem(LOCAL_STORAGE_VENDORS_KEY, JSON.stringify([cleanVendor, ...vendors.filter((v) => v.id !== vendorId)]));
+  try { localStorage.setItem(LOCAL_STORAGE_VENDORS_KEY, JSON.stringify([cleanVendor, ...vendors.filter((v) => v.id !== vendorId)])); } catch { /* quota: Firestore is source of truth */ }
 
   // Also persist the auto-created ledger account locally (same key the ledger pages read)
   try {
@@ -277,7 +277,7 @@ export async function createVendor(
     const stored = localStorage.getItem(LEDGER_LOCAL_KEY);
     const existing: any[] = stored ? JSON.parse(stored) : [];
     if (!existing.some((a) => a.id === cleanLedger.id)) {
-      localStorage.setItem(LEDGER_LOCAL_KEY, JSON.stringify([cleanLedger, ...existing]));
+      try { localStorage.setItem(LEDGER_LOCAL_KEY, JSON.stringify([cleanLedger, ...existing])); } catch { /* quota: Firestore is source of truth */ }
     }
   } catch { /* best-effort */ }
 
@@ -320,7 +320,7 @@ export async function updateVendor(
   }
 
   vendors[index] = updated;
-  localStorage.setItem(LOCAL_STORAGE_VENDORS_KEY, JSON.stringify(vendors));
+  try { localStorage.setItem(LOCAL_STORAGE_VENDORS_KEY, JSON.stringify(vendors)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'UPDATE_VENDOR',
@@ -351,7 +351,7 @@ export async function toggleVendorStatus(actor: UserProfile, vendorId: string): 
   }
 
   const updated = vendors.map((item) => (item.id === vendorId ? { ...item, isActive: newState } : item));
-  localStorage.setItem(LOCAL_STORAGE_VENDORS_KEY, JSON.stringify(updated));
+  try { localStorage.setItem(LOCAL_STORAGE_VENDORS_KEY, JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: newState ? 'VENDOR_ACTIVATED' : 'VENDOR_DEACTIVATED',
@@ -422,7 +422,7 @@ export async function deleteOrDeactivateVendor(actor: UserProfile, vendorId: str
   }
 
   const remaining = vendors.filter((item) => item.id !== vendorId);
-  localStorage.setItem(LOCAL_STORAGE_VENDORS_KEY, JSON.stringify(remaining));
+  try { localStorage.setItem(LOCAL_STORAGE_VENDORS_KEY, JSON.stringify(remaining)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'DELETE_VENDOR',
@@ -493,7 +493,7 @@ export async function createHotel(
   }
 
   const hotels = await fetchHotels();
-  localStorage.setItem(LOCAL_STORAGE_HOTELS_KEY, JSON.stringify([newHotel, ...hotels.filter((h) => h.id !== hotelId)]));
+  try { localStorage.setItem(LOCAL_STORAGE_HOTELS_KEY, JSON.stringify([newHotel, ...hotels.filter((h) => h.id !== hotelId)])); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'CREATE_HOTEL',
@@ -533,7 +533,7 @@ export async function updateHotel(
   }
 
   hotels[index] = updated;
-  localStorage.setItem(LOCAL_STORAGE_HOTELS_KEY, JSON.stringify(hotels));
+  try { localStorage.setItem(LOCAL_STORAGE_HOTELS_KEY, JSON.stringify(hotels)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'UPDATE_HOTEL',
@@ -564,7 +564,7 @@ export async function toggleHotelStatus(actor: UserProfile, hotelId: string): Pr
   }
 
   const updated = hotels.map((item) => (item.id === hotelId ? { ...item, isActive: newState } : item));
-  localStorage.setItem(LOCAL_STORAGE_HOTELS_KEY, JSON.stringify(updated));
+  try { localStorage.setItem(LOCAL_STORAGE_HOTELS_KEY, JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: newState ? 'HOTEL_ACTIVATED' : 'HOTEL_DEACTIVATED',
@@ -601,7 +601,7 @@ export async function deleteOrDeactivateHotel(actor: UserProfile, hotelId: strin
   }
 
   const remaining = hotels.filter((item) => item.id !== hotelId);
-  localStorage.setItem(LOCAL_STORAGE_HOTELS_KEY, JSON.stringify(remaining));
+  try { localStorage.setItem(LOCAL_STORAGE_HOTELS_KEY, JSON.stringify(remaining)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'DELETE_HOTEL',
@@ -656,7 +656,7 @@ export async function updateVehicleReferenceRate(
 ): Promise<void> {
   const vehicles = await fetchVehicles();
   const updated = vehicles.map((v) => (v.id === vehicleId ? { ...v, referenceRateSAR: newRate } : v));
-  localStorage.setItem(LOCAL_STORAGE_VEHICLES_KEY, JSON.stringify(updated));
+  try { localStorage.setItem(LOCAL_STORAGE_VEHICLES_KEY, JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'UPDATE_VEHICLE_RATE',
@@ -683,7 +683,7 @@ export async function createVehicle(
   };
 
   const updated = [newVehicle, ...existing];
-  localStorage.setItem(LOCAL_STORAGE_VEHICLES_KEY, JSON.stringify(updated));
+  try { localStorage.setItem(LOCAL_STORAGE_VEHICLES_KEY, JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'CREATE_VEHICLE',
@@ -714,7 +714,7 @@ export async function updateVehicle(
   };
 
   existing[idx] = updated;
-  localStorage.setItem(LOCAL_STORAGE_VEHICLES_KEY, JSON.stringify(existing));
+  try { localStorage.setItem(LOCAL_STORAGE_VEHICLES_KEY, JSON.stringify(existing)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'UPDATE_VEHICLE',
@@ -737,7 +737,7 @@ export async function toggleVehicleStatus(actor: UserProfile, vehicleId: string)
 
   const newState = !v.isActive;
   const updated = existing.map(item => item.id === vehicleId ? { ...item, isActive: newState } : item);
-  localStorage.setItem(LOCAL_STORAGE_VEHICLES_KEY, JSON.stringify(updated));
+  try { localStorage.setItem(LOCAL_STORAGE_VEHICLES_KEY, JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: newState ? 'VEHICLE_ACTIVATED' : 'VEHICLE_DEACTIVATED',
@@ -761,7 +761,7 @@ export async function deleteVehicle(actor: UserProfile, vehicleId: string): Prom
   }
 
   const updated = existing.filter(item => item.id !== vehicleId);
-  localStorage.setItem(LOCAL_STORAGE_VEHICLES_KEY, JSON.stringify(updated));
+  try { localStorage.setItem(LOCAL_STORAGE_VEHICLES_KEY, JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'DELETE_VEHICLE',
@@ -840,7 +840,7 @@ export async function createAirline(
   }
 
   const updatedList = [newAirline, ...existing];
-  localStorage.setItem(LOCAL_STORAGE_AIRLINES_KEY, JSON.stringify(updatedList));
+  try { localStorage.setItem(LOCAL_STORAGE_AIRLINES_KEY, JSON.stringify(updatedList)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'CREATE_AIRLINE',
@@ -889,7 +889,7 @@ export async function updateAirline(
   }
 
   existing[index] = updated;
-  localStorage.setItem(LOCAL_STORAGE_AIRLINES_KEY, JSON.stringify(existing));
+  try { localStorage.setItem(LOCAL_STORAGE_AIRLINES_KEY, JSON.stringify(existing)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'UPDATE_AIRLINE',
@@ -920,7 +920,7 @@ export async function toggleAirlineStatus(actor: UserProfile, airlineId: string)
   }
 
   const updatedList = existing.map((item) => (item.id === airlineId ? { ...item, isActive: newState } : item));
-  localStorage.setItem(LOCAL_STORAGE_AIRLINES_KEY, JSON.stringify(updatedList));
+  try { localStorage.setItem(LOCAL_STORAGE_AIRLINES_KEY, JSON.stringify(updatedList)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: newState ? 'AIRLINE_ACTIVATED' : 'AIRLINE_DEACTIVATED',
@@ -955,7 +955,7 @@ export async function deleteAirline(actor: UserProfile, airlineId: string): Prom
   }
 
   const updatedList = existing.filter((item) => item.id !== airlineId);
-  localStorage.setItem(LOCAL_STORAGE_AIRLINES_KEY, JSON.stringify(updatedList));
+  try { localStorage.setItem(LOCAL_STORAGE_AIRLINES_KEY, JSON.stringify(updatedList)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'DELETE_AIRLINE',
@@ -1079,7 +1079,7 @@ export async function backfillMissingVendorLedgerAccounts(actor: UserProfile): P
       const KEY = 'safardesk_ledger_accounts_v5';
       const stored = localStorage.getItem(KEY);
       const existing: any[] = stored ? JSON.parse(stored) : [];
-      localStorage.setItem(KEY, JSON.stringify([...newLocal, ...existing]));
+      try { localStorage.setItem(KEY, JSON.stringify([...newLocal, ...existing])); } catch { /* quota: Firestore is source of truth */ }
     } catch { /* best-effort */ }
   }
 

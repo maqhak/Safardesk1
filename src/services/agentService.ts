@@ -354,7 +354,7 @@ export async function createAgentBasic(
   }
   try {
     const existingAgents = await fetchAgents().catch(() => []);
-    localStorage.setItem(LOCAL_STORAGE_AGENTS_KEY, JSON.stringify([agentDocData, ...existingAgents.filter((a) => a.id !== agentId)]));
+    try { localStorage.setItem(LOCAL_STORAGE_AGENTS_KEY, JSON.stringify([agentDocData, ...existingAgents.filter((a) => a.id !== agentId)])); } catch { /* quota: Firestore is source of truth */ }
   } catch { /* ignore */ }
 
   await logAuditEvent({
@@ -439,7 +439,7 @@ export async function setupAgentLogin(
   }
   try {
     const existingUsers = await fetchAllUsers().catch(() => []);
-    localStorage.setItem('safardesk_users_directory', JSON.stringify([userDocData, ...existingUsers]));
+    try { localStorage.setItem('safardesk_users_directory', JSON.stringify([userDocData, ...existingUsers])); } catch { /* quota: Firestore is source of truth */ }
   } catch { /* ignore */ }
 
   await logAuditEvent({
@@ -590,15 +590,15 @@ export async function createAgentWithCredentials(
 
   // Update local storage caches
   const updatedAgents = [agentDocData, ...existingAgents];
-  localStorage.setItem(LOCAL_STORAGE_AGENTS_KEY, JSON.stringify(updatedAgents));
+  try { localStorage.setItem(LOCAL_STORAGE_AGENTS_KEY, JSON.stringify(updatedAgents)); } catch { /* quota: Firestore is source of truth */ }
 
   const existingLedgers = await fetchLedgerAccounts();
   const updatedLedgers = [ledgerDocData, ...existingLedgers];
-  localStorage.setItem(LOCAL_STORAGE_LEDGERS_KEY, JSON.stringify(updatedLedgers));
+  try { localStorage.setItem(LOCAL_STORAGE_LEDGERS_KEY, JSON.stringify(updatedLedgers)); } catch { /* quota: Firestore is source of truth */ }
 
   const existingUsers = await fetchAllUsers();
   const updatedUsers = [userDocData, ...existingUsers];
-  localStorage.setItem('safardesk_users_directory', JSON.stringify(updatedUsers));
+  try { localStorage.setItem('safardesk_users_directory', JSON.stringify(updatedUsers)); } catch { /* quota: Firestore is source of truth */ }
 
   // 5. Write to auditLog
   await logAuditEvent({
@@ -663,7 +663,7 @@ export async function updateAgent(
   }
 
   agents[index] = updated;
-  localStorage.setItem(LOCAL_STORAGE_AGENTS_KEY, JSON.stringify(agents));
+  try { localStorage.setItem(LOCAL_STORAGE_AGENTS_KEY, JSON.stringify(agents)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: 'UPDATE_AGENT',
@@ -721,7 +721,7 @@ export async function toggleAgentStatus(
   const updatedAgents = agents.map((a) =>
     a.id === agentId ? { ...a, isActive: newActiveState } : a
   );
-  localStorage.setItem(LOCAL_STORAGE_AGENTS_KEY, JSON.stringify(updatedAgents));
+  try { localStorage.setItem(LOCAL_STORAGE_AGENTS_KEY, JSON.stringify(updatedAgents)); } catch { /* quota: Firestore is source of truth */ }
 
   await logAuditEvent({
     action: newActiveState ? 'AGENT_ACTIVATED' : 'AGENT_DEACTIVATED',
@@ -833,7 +833,7 @@ export async function repairMissingAgentLedgers(actor: UserProfile): Promise<str
     }
     // Update local cache
     const cached = await fetchLedgerAccounts();
-    localStorage.setItem(LOCAL_STORAGE_LEDGERS_KEY, JSON.stringify([ledgerDoc, ...cached]));
+    try { localStorage.setItem(LOCAL_STORAGE_LEDGERS_KEY, JSON.stringify([ledgerDoc, ...cached])); } catch { /* quota: Firestore is source of truth */ }
     created.push(a.agentCode);
   }
 
@@ -924,7 +924,7 @@ export async function deleteAgent(actor: UserProfile, agentId: string): Promise<
       const storedUsers = localStorage.getItem('safardesk_users_directory');
       if (storedUsers) {
         const users = JSON.parse(storedUsers).filter((u: any) => u.uid !== agent.userId);
-        localStorage.setItem('safardesk_users_directory', JSON.stringify(users));
+        try { localStorage.setItem('safardesk_users_directory', JSON.stringify(users)); } catch { /* quota: Firestore is source of truth */ }
       }
     }
   } catch {

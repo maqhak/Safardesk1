@@ -167,7 +167,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
     if (query.trim() && !recentSearches.includes(query.trim())) {
       const updated = [query.trim(), ...recentSearches.slice(0, 4)];
       setRecentSearches(updated);
-      localStorage.setItem('safardesk_recent_searches', JSON.stringify(updated));
+      try { localStorage.setItem('safardesk_recent_searches', JSON.stringify(updated)); } catch { /* quota: Firestore is source of truth */ }
     }
 
     navigate('/vouchers', { state: { highlightVoucherNo: voucherNo } });

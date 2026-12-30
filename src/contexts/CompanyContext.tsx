@@ -28,7 +28,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       // Cache logo for the BrandedLoader (shows before React context is ready)
       try {
         if (data.logoUrl) {
-          localStorage.setItem('safardesk_company_logo', data.logoUrl);
+          try { localStorage.setItem('safardesk_company_logo', data.logoUrl); } catch { /* quota: Firestore is source of truth */ }
         } else {
           localStorage.removeItem('safardesk_company_logo');
         }
