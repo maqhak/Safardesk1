@@ -1,4 +1,4 @@
-import { doc, runTransaction } from 'firebase/firestore';
+import { doc, getDoc, runTransaction } from 'firebase/firestore';
 import { db, isConfigPlaceholder } from './firebase';
 
 /**
@@ -22,15 +22,20 @@ export async function allocateSequentialNumber(
     padTo > 0 ? `${prefix}-${String(n).padStart(padTo, '0')}` : `${prefix}-${n}`;
   if (isConfigPlaceholder) return format((await legacyMax()) + 1);
   try {
+    const ref = doc(db, 'counters', counterId);
+    // Seed OUTSIDE the transaction: legacyMax() reads whole collections, and
+    // doing that inside runTransaction kept the transaction open so long that
+    // Firestore retried it repeatedly — the save appeared stuck (F&S coded
+    // import, 30/12/2026).
+    const existing = await getDoc(ref);
+    const seed = existing.exists() ? 0 : await legacyMax();
     const num = await runTransaction(db, async (tx) => {
-      const ref = doc(db, 'counters', counterId);
       const snap = await tx.get(ref);
       if (snap.exists()) {
         const next = (snap.data().seq || 0) + 1;
         tx.update(ref, { seq: next });
         return next;
       }
-      const seed = await legacyMax();
       tx.set(ref, { seq: seed + 1 });
       return seed + 1;
     });

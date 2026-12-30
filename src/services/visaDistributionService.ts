@@ -522,7 +522,9 @@ export async function createVisaDistributionBatch(params: {
       await Promise.all([
         setDoc(doc(db, DISTRIB_COLLECTION, distribution.id), stripUndefinedDeep(distribution)),
         ...createdInvoices.map((inv) => setDoc(doc(db, INVOICES_COLLECTION, inv.id), stripUndefinedDeep(inv))),
-        ...updatedVisas.map((v) => setDoc(doc(db, VISAS_COLLECTION, v.id), stripUndefinedDeep(v))),
+        // Only the visas this batch distributed — rewriting every visa doc
+        // (257+ on F&S) made the save crawl and look stuck.
+        ...updatedVisas.filter((v: any) => v.distributionId === distribId).map((v) => setDoc(doc(db, VISAS_COLLECTION, v.id), stripUndefinedDeep(v))),
         ...newLedgerEntries.map((e) => setDoc(doc(db, ENTRIES_COLLECTION, e.id), stripUndefinedDeep(e))),
       ]);
     } catch (err) {
