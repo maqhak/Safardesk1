@@ -229,6 +229,7 @@ export const NusukGroupImportPage: React.FC = () => {
 
         const existing = await fetchVisas().catch(() => []);
         const dbPassports = new Set(existing.map((v: any) => v.passportNumber));
+        const existingByPassport = new Map(existing.map((v: any) => [v.passportNumber, v]));
         const filePassports = new Set<string>();
 
         const rows: ParsedRow[] = raw.map((r: any, idx: number) => {
@@ -282,8 +283,15 @@ export const NusukGroupImportPage: React.FC = () => {
           vendors.forEach((v: any) => {
             if (v.vendorCode) vendorByCode.set(String(v.vendorCode).trim().toUpperCase(), v.id);
           });
+          // Include already-imported Pending visas (e.g. a previous save that
+          // stuck after import): reuse the existing doc id so re-uploading
+          // the same file distributes them instead of skipping everything.
           const coded: CodedRow[] = rows
-            .filter((r) => !r.skipImport)
+            .filter((r) => !r.skipImport || (existingByPassport.get(r.passportNumber) as any)?.status === 'Pending')
+            .map((r) => {
+              const ex: any = existingByPassport.get(r.passportNumber);
+              return ex && ex.status === 'Pending' ? { ...r, id: ex.id, isDuplicate: false, skipImport: false } : r;
+            })
             .map((r: any, idx: number) => ({
               ...r,
               agentCode: r.agentCode || '',
